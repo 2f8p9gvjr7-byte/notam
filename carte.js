@@ -1174,7 +1174,7 @@
     const enMvt = gps.vitesse != null ? gps.vitesse >= 2 : c.speed != null && c.speed >= 2;
     const rot = gps.cap == null ? 0 : gps.cap;
     const html = `<svg viewBox="0 0 24 24" style="transform:rotate(${rot}deg)"><path d="M12 2.5c.9 0 1.4 1 1.4 2.4V9l7.6 4.4v2l-7.6-2.2v4.6l2.4 1.8v1.6L12 20.3l-3.8.9v-1.6l2.4-1.8v-4.6L3 15.4v-2L10.6 9V4.9c0-1.4.5-2.4 1.4-2.4Z"/></svg>`;
-    const icone = L.divIcon({ className: "gps-avion" + (gps.cap == null ? " sans-cap" : ""), html, iconSize: [34, 34], iconAnchor: [17, 17] });
+    const icone = L.divIcon({ className: "gps-avion" + (gps.cap == null ? " sans-cap" : ""), html, iconSize: [46, 46], iconAnchor: [23, 23] });
     if (!gps.marque) gps.marque = L.marker(pos, { icon: icone, interactive: false, zIndexOffset: 2000, pane: "markerPane" }).addTo(ofm);
     else { gps.marque.setLatLng(pos); gps.marque.setIcon(icone); }
     if (c.accuracy > 50) {

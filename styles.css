@@ -539,8 +539,8 @@ h2.section .pastille-nb { text-transform: none; letter-spacing: 0; }
 .ofm-boutons a.ofm-gps.actif { background: #1e88e5 !important; color: #fff !important; }
 .ofm-boutons a.ofm-gps.libre { color: #64b5f6 !important; box-shadow: inset 0 0 0 2px #1e88e5 !important; }
 .gps-avion { background: none; border: 0; }
-.gps-avion svg { width: 34px; height: 34px; fill: #1e88e5; stroke: #fff; stroke-width: 1.6; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); transition: transform .3s; }
-.gps-avion.sans-cap svg { fill: #90a4ae; }
+.gps-avion svg { width: 46px; height: 46px; fill: #ffeb00; stroke: #000; stroke-width: 1.3; filter: drop-shadow(0 2px 2px rgba(0,0,0,.55)); transition: transform .3s; }
+.gps-avion.sans-cap svg { fill: #ffeb00; }
 .gps-bandeau { position: absolute; z-index: 1000; left: 56px; right: 56px; top: 10px; display: flex; align-items: center; justify-content: space-between; gap: 6px;
   background: rgba(13,17,23,.88); color: #fff; border-radius: 14px; padding: 6px 4px 6px 12px; font: 12px/1.2 system-ui, sans-serif; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
 .gps-bandeau[hidden] { display: none; }
