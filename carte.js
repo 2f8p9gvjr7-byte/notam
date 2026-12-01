@@ -1073,7 +1073,7 @@
       options: { position: "topright" },
       onAdd() {
         const div = L.DomUtil.create("div", "leaflet-bar ofm-boutons");
-        div.innerHTML = `<a href="#" id="ofmCouches" class="ofm-couches" title="Couches">${ICO("couches")}<span class="bdg-couches" hidden></span></a><a href="#" id="ofmPlein" title="Plein écran">${ICO("plein")}</a><a href="#" id="ofmCercles" title="Cercles indicatifs" hidden>◯</a><a href="#" id="ofmEditer" title="Dessiner la route sur la carte">${ICO("crayon")}</a><a href="#" id="ofmRegle" title="Mesurer une distance">${ICO("regle")}</a>`;
+        div.innerHTML = `<a href="#" id="ofmCouches" class="ofm-couches" title="Couches">${ICO("couches")}<span class="bdg-couches" hidden></span></a><a href="#" id="ofmPlein" title="Plein écran">${ICO("plein")}</a><a href="#" id="ofmGPS" class="ofm-gps" title="Ma position (GPS)">${ICO("avion")}</a><a href="#" id="ofmCercles" title="Cercles indicatifs" hidden>◯</a><a href="#" id="ofmEditer" title="Dessiner la route sur la carte">${ICO("crayon")}</a><a href="#" id="ofmRegle" title="Mesurer une distance">${ICO("regle")}</a>`;
         L.DomEvent.disableClickPropagation(div);
         return div;
       }
@@ -1088,6 +1088,7 @@
     mesureCouche = L.layerGroup().addTo(ofm);
     $("#ofmRegle").addEventListener("click", (e) => { e.preventDefault(); basculerRegle(); });
     brancherDeuxDoigts();
+    brancherGPS();
     $("#ofmCercles").addEventListener("click", (e) => {
       e.preventDefault();
       masquerCercles = !masquerCercles;
@@ -1096,6 +1097,95 @@
       toast(masquerCercles ? "Cercles indicatifs masqués" : "Cercles indicatifs affichés", 2000);
     });
     majBoutons();
+  }
+
+  /* ---------- 4.9.37 — Position GPS (moving map de secours) ----------
+     Bouton avion : 1re touche = GPS + suivi ; si on déplace la carte, le suivi s'arrête et
+     une touche recentre ; le ✕ du bandeau coupe le GPS. L'écran reste allumé tant que le GPS est actif. */
+  const gps = { id: null, marque: null, precision: null, suivi: false, dernier: null, cap: null, veille: null };
+  function brancherGPS() {
+    const b = $("#ofmGPS");
+    if (!b) return;
+    const band = L.DomUtil.create("div", "gps-bandeau", ofm.getContainer());
+    band.id = "gpsBandeau"; band.hidden = true;
+    L.DomEvent.disableClickPropagation(band);
+    band.addEventListener("click", (e) => { if (e.target.closest(".gps-stop")) { e.preventDefault(); arreterGPS(); } });
+    b.addEventListener("click", (e) => {
+      e.preventDefault();
+      if (gps.id == null) demarrerGPS();
+      else { gps.suivi = true; if (gps.dernier) ofm.setView(gps.dernier, Math.max(ofm.getZoom(), 10)); majBoutonGPS(); }
+    });
+    ofm.on("dragstart", () => { if (gps.suivi) { gps.suivi = false; majBoutonGPS(); } });
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && gps.id != null) garderEcran(); });
+  }
+  function majBoutonGPS() {
+    const b = $("#ofmGPS");
+    if (!b) return;
+    b.classList.toggle("actif", gps.id != null && gps.suivi);
+    b.classList.toggle("libre", gps.id != null && !gps.suivi);
+    b.title = gps.id == null ? "Ma position (GPS)" : gps.suivi ? "Suivi de ma position" : "Recentrer sur ma position";
+  }
+  async function garderEcran() {
+    try { if ("wakeLock" in navigator && !gps.veille) { gps.veille = await navigator.wakeLock.request("screen"); gps.veille.addEventListener("release", () => { gps.veille = null; }); } } catch (e) {}
+  }
+  function demarrerGPS() {
+    if (!("geolocation" in navigator)) { toast("GPS non disponible sur cet appareil", 3000); return; }
+    gps.suivi = true; gps.dernier = null; gps.cap = null; gps.fixPrec = null; gps.vitesse = null;
+    const band = $("#gpsBandeau"); band.hidden = false;
+    band.innerHTML = `<span class="gps-attente">Recherche du signal GPS…</span><a href="#" class="gps-stop" title="Arrêter le GPS">✕</a>`;
+    gps.id = navigator.geolocation.watchPosition(recevoirGPS, erreurGPS, { enableHighAccuracy: true, maximumAge: 1000, timeout: 30000 });
+    garderEcran();
+    majBoutonGPS();
+  }
+  function arreterGPS() {
+    if (gps.id != null) navigator.geolocation.clearWatch(gps.id);
+    gps.id = null; gps.suivi = false;
+    if (gps.marque) { ofm.removeLayer(gps.marque); gps.marque = null; }
+    if (gps.precision) { ofm.removeLayer(gps.precision); gps.precision = null; }
+    try { if (gps.veille) gps.veille.release(); } catch (e) {}
+    gps.veille = null;
+    const band = $("#gpsBandeau"); if (band) band.hidden = true;
+    majBoutonGPS();
+  }
+  function erreurGPS(err) {
+    if (err && err.code === 1) {
+      arreterGPS();
+      toast("Position refusée : autorisez-la dans Réglages › Confidentialité › Service de localisation › Safari", 6000);
+    } else {
+      const a = document.querySelector("#gpsBandeau .gps-attente, #gpsBandeau .gps-val");
+      if (a) a.innerHTML = "⚠ Signal GPS perdu, nouvelle tentative…";
+    }
+  }
+  function recevoirGPS(p) {
+    const c = p.coords, pos = L.latLng(c.latitude, c.longitude);
+    // Route : celle du GPS si fournie, sinon calculée entre deux positions espacées d'au moins 30 m
+    if (c.heading != null && !isNaN(c.heading) && (c.speed || 0) > 2) gps.cap = c.heading;
+    else if (gps.dernier && gps.dernier.distanceTo(pos) > 30) gps.cap = distCap({ lat: gps.dernier.lat, lon: gps.dernier.lng }, { lat: pos.lat, lon: pos.lng }).cap;
+    if (!gps.dernier || gps.dernier.distanceTo(pos) > 30 || c.heading != null) gps.dernier = pos;
+    const rot = gps.cap == null ? 0 : gps.cap;
+    const html = `<svg viewBox="0 0 24 24" style="transform:rotate(${rot}deg)"><path d="M12 2.5c.9 0 1.4 1 1.4 2.4V9l7.6 4.4v2l-7.6-2.2v4.6l2.4 1.8v1.6L12 20.3l-3.8.9v-1.6l2.4-1.8v-4.6L3 15.4v-2L10.6 9V4.9c0-1.4.5-2.4 1.4-2.4Z"/></svg>`;
+    const icone = L.divIcon({ className: "gps-avion" + (gps.cap == null ? " sans-cap" : ""), html, iconSize: [34, 34], iconAnchor: [17, 17] });
+    if (!gps.marque) gps.marque = L.marker(pos, { icon: icone, interactive: false, zIndexOffset: 2000, pane: "markerPane" }).addTo(ofm);
+    else { gps.marque.setLatLng(pos); gps.marque.setIcon(icone); }
+    if (c.accuracy > 50) {
+      if (!gps.precision) gps.precision = L.circle(pos, { radius: c.accuracy, color: "#1e88e5", weight: 1, fillOpacity: 0.08, interactive: false }).addTo(ofm);
+      else gps.precision.setLatLng(pos).setRadius(c.accuracy);
+    } else if (gps.precision) { ofm.removeLayer(gps.precision); gps.precision = null; }
+    if (gps.suivi) ofm.setView(pos, ofm.getZoom() < 9 ? 10 : ofm.getZoom(), { animate: false });
+    // Vitesse : celle du GPS, sinon calculée entre deux positions (au moins 3 s d'écart)
+    let ms = c.speed != null && !isNaN(c.speed) ? c.speed : null;
+    if (ms == null && gps.fixPrec && p.timestamp - gps.fixPrec.t >= 3000) ms = gps.fixPrec.pos.distanceTo(pos) / ((p.timestamp - gps.fixPrec.t) / 1000);
+    if (!gps.fixPrec || p.timestamp - gps.fixPrec.t >= 3000) gps.fixPrec = { pos, t: p.timestamp };
+    if (ms != null) gps.vitesse = ms;
+    const kt = gps.vitesse != null ? Math.round(gps.vitesse * 1.94384) : null;
+    const ft = c.altitude != null && !isNaN(c.altitude) ? Math.round(c.altitude * 3.28084 / 10) * 10 : null;
+    const fmt = (v) => v.toLocaleString("fr-FR");
+    const band = $("#gpsBandeau");
+    band.innerHTML = `<span class="gps-val"><b>${kt != null ? kt : "—"}</b> kt</span>`
+      + `<span class="gps-val"><b>${gps.cap != null ? String(Math.round(gps.cap) % 360).padStart(3, "0") + "°" : "—"}</b> Rv</span>`
+      + `<span class="gps-val"><b>${ft != null ? fmt(ft) : "—"}</b> ft GPS</span>`
+      + (c.accuracy > 50 ? `<span class="gps-val faible">±${Math.round(c.accuracy)} m</span>` : "")
+      + `<a href="#" class="gps-stop" title="Arrêter le GPS">✕</a>`;
   }
 
   function majBoutons() {

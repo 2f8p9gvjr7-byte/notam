@@ -534,3 +534,16 @@ h2.section .pastille-nb { text-transform: none; letter-spacing: 0; }
 .rtba-proche { border-color: rgba(255,183,77,.6) !important; background: rgba(255,183,77,.08) !important; color: #ffcc80 !important; }
 .rtba-loin { font-size: 12px; color: var(--doux); margin: 4px 2px 0; }
 #rtbaCarte .rtba-ligne + .rtba-ligne, #rtbaCarte .rtba-ligne + .rtba-loin { margin-top: 6px; }
+
+/* 4.9.37 — GPS */
+.ofm-boutons a.ofm-gps.actif { background: #1e88e5 !important; color: #fff !important; }
+.ofm-boutons a.ofm-gps.libre { color: #64b5f6 !important; box-shadow: inset 0 0 0 2px #1e88e5 !important; }
+.gps-avion { background: none; border: 0; }
+.gps-avion svg { width: 34px; height: 34px; fill: #1e88e5; stroke: #fff; stroke-width: 1.6; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); transition: transform .3s; }
+.gps-avion.sans-cap svg { fill: #90a4ae; }
+.gps-bandeau { position: absolute; z-index: 1000; left: 50%; transform: translateX(-50%); bottom: 18px; display: flex; align-items: center; gap: 14px;
+  background: rgba(13,17,23,.88); color: #fff; border-radius: 14px; padding: 8px 10px 8px 16px; font: 13px/1.2 system-ui, sans-serif; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
+.gps-bandeau[hidden] { display: none; }
+.gps-bandeau b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.gps-bandeau .faible { color: #ffb74d; }
+.gps-bandeau .gps-stop { color: #fff; text-decoration: none; font-size: 16px; padding: 4px 8px; margin-left: 2px; border-left: 1px solid rgba(255,255,255,.25); }
