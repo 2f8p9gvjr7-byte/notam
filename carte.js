@@ -1113,6 +1113,7 @@
     b.addEventListener("click", (e) => {
       e.preventDefault();
       if (gps.id == null) demarrerGPS();
+      else if (gps.suivi) arreterGPS();          // 2e touche : on coupe le GPS
       else { gps.suivi = true; if (gps.dernier) ofm.setView(gps.dernier, Math.max(ofm.getZoom(), 10)); majBoutonGPS(); }
     });
     ofm.on("dragstart", () => { if (gps.suivi) { gps.suivi = false; majBoutonGPS(); } });
@@ -1123,7 +1124,8 @@
     if (!b) return;
     b.classList.toggle("actif", gps.id != null && gps.suivi);
     b.classList.toggle("libre", gps.id != null && !gps.suivi);
-    b.title = gps.id == null ? "Ma position (GPS)" : gps.suivi ? "Suivi de ma position" : "Recentrer sur ma position";
+    b.title = gps.id == null ? "Ma position (GPS)" : gps.suivi ? "Arrêter le GPS" : "Recentrer sur ma position";
+    $("#ofmBloc").classList.toggle("gps-on", gps.id != null);
   }
   async function garderEcran() {
     try { if ("wakeLock" in navigator && !gps.veille) { gps.veille = await navigator.wakeLock.request("screen"); gps.veille.addEventListener("release", () => { gps.veille = null; }); } } catch (e) {}
@@ -1158,10 +1160,18 @@
   }
   function recevoirGPS(p) {
     const c = p.coords, pos = L.latLng(c.latitude, c.longitude);
+    // Vitesse : celle du GPS, sinon calculée entre deux positions (au moins 3 s d'écart)
+    let ms = c.speed != null && !isNaN(c.speed) ? c.speed : null;
+    if (ms == null && gps.fixPrec && p.timestamp - gps.fixPrec.t >= 3000) ms = gps.fixPrec.pos.distanceTo(pos) / ((p.timestamp - gps.fixPrec.t) / 1000);
+    if (!gps.fixPrec || p.timestamp - gps.fixPrec.t >= 3000) gps.fixPrec = { pos, t: p.timestamp };
+    if (ms != null) gps.vitesse = ms;
     // Route : celle du GPS si fournie, sinon calculée entre deux positions espacées d'au moins 30 m
+    // À l'arrêt (< 2 m/s ≈ 4 kt), on fige l'avion : l'orientation viendrait des petites erreurs de position
+    const bouge = gps.vitesse == null || gps.vitesse >= 2;
     if (c.heading != null && !isNaN(c.heading) && (c.speed || 0) > 2) gps.cap = c.heading;
-    else if (gps.dernier && gps.dernier.distanceTo(pos) > 30) gps.cap = distCap({ lat: gps.dernier.lat, lon: gps.dernier.lng }, { lat: pos.lat, lon: pos.lng }).cap;
+    else if (bouge && gps.dernier && gps.dernier.distanceTo(pos) > 30) gps.cap = distCap({ lat: gps.dernier.lat, lon: gps.dernier.lng }, { lat: pos.lat, lon: pos.lng }).cap;
     if (!gps.dernier || gps.dernier.distanceTo(pos) > 30 || c.heading != null) gps.dernier = pos;
+    const enMvt = gps.vitesse != null ? gps.vitesse >= 2 : c.speed != null && c.speed >= 2;
     const rot = gps.cap == null ? 0 : gps.cap;
     const html = `<svg viewBox="0 0 24 24" style="transform:rotate(${rot}deg)"><path d="M12 2.5c.9 0 1.4 1 1.4 2.4V9l7.6 4.4v2l-7.6-2.2v4.6l2.4 1.8v1.6L12 20.3l-3.8.9v-1.6l2.4-1.8v-4.6L3 15.4v-2L10.6 9V4.9c0-1.4.5-2.4 1.4-2.4Z"/></svg>`;
     const icone = L.divIcon({ className: "gps-avion" + (gps.cap == null ? " sans-cap" : ""), html, iconSize: [34, 34], iconAnchor: [17, 17] });
@@ -1172,18 +1182,13 @@
       else gps.precision.setLatLng(pos).setRadius(c.accuracy);
     } else if (gps.precision) { ofm.removeLayer(gps.precision); gps.precision = null; }
     if (gps.suivi) ofm.setView(pos, ofm.getZoom() < 9 ? 10 : ofm.getZoom(), { animate: false });
-    // Vitesse : celle du GPS, sinon calculée entre deux positions (au moins 3 s d'écart)
-    let ms = c.speed != null && !isNaN(c.speed) ? c.speed : null;
-    if (ms == null && gps.fixPrec && p.timestamp - gps.fixPrec.t >= 3000) ms = gps.fixPrec.pos.distanceTo(pos) / ((p.timestamp - gps.fixPrec.t) / 1000);
-    if (!gps.fixPrec || p.timestamp - gps.fixPrec.t >= 3000) gps.fixPrec = { pos, t: p.timestamp };
-    if (ms != null) gps.vitesse = ms;
     const kt = gps.vitesse != null ? Math.round(gps.vitesse * 1.94384) : null;
     const ft = c.altitude != null && !isNaN(c.altitude) ? Math.round(c.altitude * 3.28084 / 10) * 10 : null;
     const fmt = (v) => v.toLocaleString("fr-FR");
     const band = $("#gpsBandeau");
     band.innerHTML = `<span class="gps-val"><b>${kt != null ? kt : "—"}</b> kt</span>`
-      + `<span class="gps-val"><b>${gps.cap != null ? String(Math.round(gps.cap) % 360).padStart(3, "0") + "°" : "—"}</b> Rv</span>`
-      + `<span class="gps-val"><b>${ft != null ? fmt(ft) : "—"}</b> ft GPS</span>`
+      + `<span class="gps-val"><b>${gps.cap != null && enMvt ? String(Math.round(gps.cap) % 360).padStart(3, "0") + "°" : "—"}</b> Rv</span>`
+      + `<span class="gps-val"><b>${ft != null ? fmt(ft) : "—"}</b> ft</span>`
       + (c.accuracy > 50 ? `<span class="gps-val faible">±${Math.round(c.accuracy)} m</span>` : "")
       + `<a href="#" class="gps-stop" title="Arrêter le GPS">✕</a>`;
   }
