@@ -548,3 +548,4 @@ h2.section .pastille-nb { text-transform: none; letter-spacing: 0; }
 .gps-bandeau .faible { color: #ffb74d; }
 .gps-bandeau .gps-stop { color: #fff; text-decoration: none; font-size: 16px; padding: 4px 8px; margin-left: auto; border-left: 1px solid rgba(255,255,255,.25); }
 #ofmBloc.gps-on .carte-creneau { display: none; }
+#ofmBloc.plein .gps-bandeau { top: calc(env(safe-area-inset-top) + 12px); }
