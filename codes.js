@@ -927,11 +927,11 @@ function nettoyerBloc(b) {
 /* Découpe un briefing collé en NOTAM individuels. */
 function decouperBriefing(texte) {
   const T = majSansAccent(texte).replace(/\r/g, "");
-  const re = /(?:^|\n)[ \t]*((?:[A-Z]{4}-)?[A-Z]\d{4}\/\d{2})(?=\s)|\s([A-Z]{4}-[A-Z]\d{4}\/\d{2})(?=\s)/g;
+  const re = /(?:^|\n)[ \t]*((?:[A-Z]{4}-)?[A-Z]\d{4}\/\d{2})(?=\s)|\s([A-Z]{4}-[A-Z]\d{4}\/\d{2})(?=\s)|\s([A-Z]\d{4}\/\d{2})(?=\s+Q\)\s)/g;
   const debuts = [];
   let m;
   while ((m = re.exec(T))) {
-    const id = m[1] || m[2];
+    const id = m[1] || m[2] || m[3];
     debuts.push(m.index + m[0].indexOf(id));
   }
   return debuts.map((d, i) => {
@@ -1008,13 +1008,15 @@ function trierBriefing(texte, depart, dureeMin, altMax) {
     const E = n.champs.E || "";
     const traficBrut = ((n.champs.Q || "").split("/")[2] || "").trim();
 
-    if (q && (q.sujet === "KK" || traficBrut === "K")) { res.ecarter.checklist.push(n); continue; }
+    if ((q && q.sujet === "KK") || traficBrut === "K" || /^QKKKK\b/.test(((n.champs.Q || "").split("/")[1] || "").trim())) { res.ecarter.checklist.push(n); continue; }
     if (q && q.etat === "TT") {
       // Déclencheur de SUP AIP. Si le texte dit que la zone ne s'active QUE par NOTAM, il ne change rien
       // tant qu'aucun NOTAM d'activation n'existe → écarté. Sinon (ex. « activation possible tous les jours
       // SR-SS », activité donnée à la radio), la zone peut être active sans autre NOTAM → à lire.
       const Es = majSansAccent(E);
-      if (/ACTIV[A-Z]*\b[^.]{0,100}?PAR\s+NOTAM|ACTIVAT[A-Z]*\b[^.]{0,100}?BY\s+NOTAM/.test(Es)) { res.ecarter.tt.push(n); continue; }
+      // 4.9.36 : « DESACTIVATION par NOTAM » ou « par NOTAM OU radio » ne suffisent pas à écarter
+      const act = Es.match(/(?:^|[^A-Z])(ACTIV[A-Z]*\b[^.]{0,100}?PAR\s+NOTAM|ACTIVAT[A-Z]*\b[^.]{0,100}?BY\s+NOTAM)(?!\s+(?:OU|OR)\b)/);
+      if (act && !/\b(?:OU|OR)\b|RADIO|FREQ|SR-SS|H24|PERMANENT/.test(act[1]) && !/DESACTIV|DEACTIV/.test(Es.slice(Math.max(0, act.index - 3), act.index + 12))) { res.ecarter.tt.push(n); continue; }
       n.alerteSup = "⚠ Déclencheur de SUP AIP sans activation par NOTAM : la zone peut être active selon les horaires du SUP AIP lui-même (activité souvent donnée à la radio). Lisez le SUP AIP.";
     }
     if (q && (traficBrut === "I" || IFR_SEUL_SUJETS.has(q.sujet))) { res.ecarter.ifr.push(n); continue; }
@@ -1022,10 +1024,22 @@ function trierBriefing(texte, depart, dureeMin, altMax) {
     const bas = parseInt(((n.champs.Q || "").split("/")[5] || "").trim(), 10);
     if (!isNaN(bas) && bas * 100 > altMax) { n.basFt = bas * 100; res.ecarter.altitude.push(n); continue; }
 
-    if (/TEL|TELEPHONE/.test(E) && !/ACTIV|FERM|CLSD|INTERDIT|HORAIRE|ACTIVE|U\/S|HORS SERVICE/.test(E)) { res.ecarter.admin.push(n); continue; }
+    // 4.9.36 : « TEL » en mot entier seulement (pas TELEPILOTE, HOTEL, MONTELIMAR) ; PPR / préavis jamais écartés
+    if (/\bTEL\b|\bTELEPHONE\b/.test(E) && !/ACTIV|FERM|CLSD|INTERDIT|HORAIRE|ACTIVE|U\/S|HORS SERVICE|\bPPR\b|\bPN\b|PREAVIS|PRIOR PERMISSION|AVBL|RESTRI|OBST|GRUE|DRONE|UAS|PJE|PARACHUT|ZONE/.test(E)) { res.ecarter.admin.push(n); continue; }
 
-    const pl = plagesEntre(n, t1, t2);
+    // 4.9.36 : marge (30 min avant le départ, 1 h après l'arrivée) ; on n'écarte jamais sur une fin estimée (EST),
+    // ni sur un horaire lu dans le texte E ou compris à moitié : ces NOTAM restent à lire avec un avertissement.
+    const m1 = t1 - 30 * 60000, m2 = t2 + 60 * 60000;
+    const sur = Object.assign({}, n, { horaires: null, fin: n.estime ? null : n.fin });
+    const hDouteux = n.horaires && (n.sourceHoraires === "E" || n.horaires.partiel);
+    let pl = plagesEntre(hDouteux || (n.estime && n.fin != null && n.fin < m2) ? sur : n, m1, m2);
     if (pl && pl.length === 0) { res.ecarter.creneau.push(n); continue; }
+    if (n.estime && n.fin != null && n.fin < m2) n.avis = "⚠ Fin estimée (EST) avant ou pendant le vol : le NOTAM reste en vigueur tant qu'il n'est pas annulé ou remplacé.";
+    else if (hDouteux) {
+      const pH = plagesEntre(n, m1, m2);
+      if (pH && pH.length === 0) n.avis = "⚠ Horaires à vérifier dans le texte : l'appli n'est pas sûre qu'ils concernent ce NOTAM.";
+      else pl = pH;
+    }
     n.pendantVol = pl; // null = dates inconnues → gardé par prudence
     res.garder.push(n);
   }

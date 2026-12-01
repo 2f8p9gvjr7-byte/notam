@@ -3,7 +3,7 @@ var toastTimer = null; // déclaré en tête : toast() peut servir dès le déma
    IMPORTANT : à chaque modification de l'appli, augmenter APP_VERSION ici
    ET VERSION dans sw.js (mêmes valeurs). C'est ce changement qui déclenche
    la mise à jour automatique sur les téléphones. */
-const APP_VERSION = "4.9.35";
+const APP_VERSION = "4.9.36";
 
 const $ = (s) => document.querySelector(s);
 document.getElementById("version").textContent = "Version " + APP_VERSION;
@@ -298,6 +298,7 @@ function htmlNotamCourtInterne(n, idx, raison) {
   const titre = q ? `${q.sujetTxt}${q.etatTxt ? " — " + q.etatTxt.charAt(0).toLowerCase() + q.etatTxt.slice(1) : ""}` : "Code non lu";
   let quand = "";
   if (n.alerteSup) quand = n.alerteSup;
+  else if (n.avis) quand = n.avis;
   else if (n.pendantVol === null) quand = "⚠ Dates non trouvées : à vérifier";
   else if (n.pendantVol && n.pendantVol.length) {
     const [a, b] = [n.pendantVol[0][0], n.pendantVol[n.pendantVol.length - 1][1]];
@@ -584,6 +585,7 @@ function htmlLecture() {
     const f = q ? q.sujet[0] : "";
     let quand = "";
     if (n.alerteSup) quand = n.alerteSup;
+    else if (n.avis) quand = n.avis;
     else if (n.pendantVol === null) quand = "⚠ Dates non trouvées : à vérifier";
     else if (n.pendantVol && n.pendantVol.length) {
       const tout = n.pendantVol.length === 1 && n.pendantVol[0][0] <= t1 && n.pendantVol[0][1] >= t2;
@@ -709,6 +711,7 @@ function construirePDF() {
     if (q) ecrire(`${q.sujetTxt}${q.etatTxt ? " — " + q.etatTxt : ""}`, { taille: 10, gras: true, couleur: [60, 60, 60] });
     if (n.groupe !== "garder") ecrire(`Ajouté manuellement (tri : ${RAISONS[n.groupe] || "écarté"})`, { taille: 9, couleur: [90, 90, 90] });
     if (n.alerteSup) ecrire(n.alerteSup.replace("⚠ ", "ATTENTION : "), { taille: 9.5, gras: true, couleur: [180, 0, 0] });
+    else if (n.avis) ecrire(n.avis.replace("⚠ ", "ATTENTION : "), { taille: 9.5, gras: true, couleur: [180, 0, 0] });
     else if (n.pendantVol === null) ecrire("Dates non trouvées : à vérifier", { taille: 9.5, couleur: [180, 0, 0] });
     else if (n.pendantVol && n.pendantVol.length) {
       const tout = n.pendantVol.length === 1 && n.pendantVol[0][0] <= t1 && n.pendantVol[0][1] >= t2;
