@@ -115,6 +115,7 @@
     return { R: "#e53935", W: "#f57c00", A: "#1e63c8", M: "#2e7d32", F: "#2e7d32", L: "#2e7d32", C: "#00838f", N: "#00838f", S: "#00838f" }[f] || "#546e7a";
   }
 
+  window.couleurNotam = couleur;
   function construire() {
     items = [];
     const liste = typeof listeTriee !== "undefined" ? listeTriee : [];

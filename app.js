@@ -3,7 +3,7 @@ var toastTimer = null; // déclaré en tête : toast() peut servir dès le déma
    IMPORTANT : à chaque modification de l'appli, augmenter APP_VERSION ici
    ET VERSION dans sw.js (mêmes valeurs). C'est ce changement qui déclenche
    la mise à jour automatique sur les téléphones. */
-const APP_VERSION = "4.9.38";
+const APP_VERSION = "4.9.39";
 
 const $ = (s) => document.querySelector(s);
 document.getElementById("version").textContent = "Version " + APP_VERSION;
@@ -388,6 +388,18 @@ function majCompteur() {
   if (c) c.textContent = nb;
   const l = $("#btnLire");
   if (l) l.innerHTML = `${IC("livre")}Lire (${nb})`;
+  // 4.9.39 — même numéro et même couleur que sur la carte (numérotation des NOTAM cochés)
+  let k = 0;
+  listeTriee.forEach((n, i) => {
+    const carte = document.querySelector(`#tResultat .notam[data-i="${i}"] .haut`);
+    if (!carte) return;
+    let p = carte.querySelector(".num-carte");
+    if (!estCoche(n)) { if (p) p.remove(); return; }
+    k++;
+    if (!p) { p = document.createElement("span"); p.className = "num-carte"; p.title = "Numéro sur la carte"; carte.querySelector(".coche").after(p); }
+    p.textContent = k;
+    p.style.background = window.couleurNotam ? window.couleurNotam(n) : "#546e7a";
+  });
 }
 
 /* RTBA actif pendant le vol, d'après le NOTAM SOFIA « ZONES AIRFORCE RTBA ACT » */
