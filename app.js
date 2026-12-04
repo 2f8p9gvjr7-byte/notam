@@ -3,7 +3,7 @@ var toastTimer = null; // déclaré en tête : toast() peut servir dès le déma
    IMPORTANT : à chaque modification de l'appli, augmenter APP_VERSION ici
    ET VERSION dans sw.js (mêmes valeurs). C'est ce changement qui déclenche
    la mise à jour automatique sur les téléphones. */
-const APP_VERSION = "4.9.42";
+const APP_VERSION = "4.9.43";
 
 const $ = (s) => document.querySelector(s);
 document.getElementById("version").textContent = "Version " + APP_VERSION;
@@ -409,6 +409,22 @@ function rtbaPendant(r, t1, t2) {
   tous.forEach((n) => lireRTBA(n).forEach((c) => { if (c.b > t1 && c.a < t2) (z[c.zone] = z[c.zone] || []).push([c.a, c.b]); }));
   return z;
 }
+// 4.9.43 — quand aucune branche RTBA n'est active pendant le vol, on le dit (et on dit pourquoi)
+function htmlRTBAvide(r, t1, t2, entete) {
+  const tous = [...r.garder, ...Object.values(r.ecarter).flat()];
+  const notams = tous.filter((n) => /RTBA/i.test((n.champs && n.champs.E) || ""));
+  const fins = notams.map((n) => (n.fin && isFinite(n.fin) ? n.fin : n.debut)).filter((x) => x != null);
+  const couvert = fins.length ? Math.max(...fins) : null;
+  const prod = entete && entete.production ? entete.production : Date.now();
+  const lendemainSoir = Date.UTC(new Date(prod).getUTCFullYear(), new Date(prod).getUTCMonth(), new Date(prod).getUTCDate() + 2);
+  if ((couvert != null && t1 > couvert) || (couvert == null && t1 >= lendemainSoir)) {
+    return `<div class="rtba-ligne rtba-attente">${IC("alerte")} <b>RTBA : activations pas encore publiées pour votre créneau.</b> `
+      + `Refaites le briefing SOFIA la veille au soir ou le matin du vol.`
+      + (couvert != null ? `<br><small>Activations connues jusqu'au ${fDate(couvert)}.</small>` : "") + `</div>`;
+  }
+  if (couvert != null) return `<div class="rtba-ligne rtba-calme">${IC("coche")} RTBA : aucune branche active pendant votre vol.</div>`;
+  return `<div class="rtba-ligne rtba-calme">${IC("coche")} RTBA : aucune activation dans le briefing pour votre créneau.</div>`;
+}
 function htmlRTBA(z) {
   const noms = Object.keys(z || {});
   if (!noms.length) return "";
@@ -457,7 +473,7 @@ document.addEventListener("click", (e) => {
     if (b.dataset.rtba === "ok") localStorage.setItem("cRtbaVu", b.dataset.cle);
     else localStorage.removeItem("cRtbaVu");
   } catch (err) {}
-  const bloc = document.querySelector("#tResultat .rtba-bloc"); if (bloc) bloc.innerHTML = htmlRTBA(dernierTri && dernierTri.rtba);
+  const bloc = document.querySelector("#tResultat .rtba-bloc"); if (bloc) { const h = htmlRTBA(dernierTri && dernierTri.rtba); if (h) bloc.innerHTML = h; }
   const rc = document.getElementById("rtbaCarte"); if (rc) { rc.innerHTML = htmlRTBA(dernierTri && dernierTri.rtba); rc.hidden = !rc.innerHTML; }
 });
 function trier() {
@@ -508,7 +524,7 @@ function trierInterne() {
     <button id="btnPdf" class="btn-pdf">${IC("pdf")}PDF</button></div>
   </div>`;
   dernierTri = { r, t1: trier.t1, t2: trier.t2, alt, entete, rtba: rtbaPendant(r, trier.t1, trier.t2) };
-  const lr = htmlRTBA(dernierTri.rtba);
+  const lr = htmlRTBA(dernierTri.rtba) || htmlRTBAvide(r, trier.t1, trier.t2, entete);
   html = html.replace("<!--RTBA-->", lr ? '<div class="rtba-bloc">' + lr + "</div>" : "");
   chargerJsPDF();
 

@@ -581,3 +581,8 @@ h2.section .pastille-nb { text-transform: none; letter-spacing: 0; }
 .liste-notam[open] > summary { margin-bottom: 10px; }
 .liste-notam[open] > summary::before { content: "▾"; }
 #listeEcartes > summary { color: var(--doux); font-weight: 500; }
+
+/* 4.9.43 — état RTBA quand rien n'est actif */
+.rtba-ligne .ico { width: 16px; height: 16px; vertical-align: -3px; }
+.rtba-ligne.rtba-attente { color: #ffcc80; background: rgba(255,152,0,.12); border-color: rgba(255,152,0,.55); }
+.rtba-ligne.rtba-calme { color: #a5d6a7; background: rgba(76,175,80,.08); border-color: rgba(76,175,80,.4); }
