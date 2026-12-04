@@ -572,3 +572,12 @@ h2.section .pastille-nb { text-transform: none; letter-spacing: 0; }
 .bilan-details summary::-webkit-details-marker { display: none; }
 .bilan-details summary::before { content: "▸ "; }
 .bilan-details[open] summary::before { content: "▾ "; }
+
+/* 4.9.42 — listes de NOTAM repliées */
+.liste-notam { margin: 10px 0; }
+.liste-notam > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 13px 14px; border: 1px solid var(--bord); border-radius: 12px; background: var(--carte); color: var(--texte, #e6edf3); font-weight: 600; font-size: 15px; }
+.liste-notam > summary::-webkit-details-marker { display: none; }
+.liste-notam > summary::before { content: "▸"; color: var(--doux); }
+.liste-notam[open] > summary { margin-bottom: 10px; }
+.liste-notam[open] > summary::before { content: "▾"; }
+#listeEcartes > summary { color: var(--doux); font-weight: 500; }

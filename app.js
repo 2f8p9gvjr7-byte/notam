@@ -3,7 +3,7 @@ var toastTimer = null; // déclaré en tête : toast() peut servir dès le déma
    IMPORTANT : à chaque modification de l'appli, augmenter APP_VERSION ici
    ET VERSION dans sw.js (mêmes valeurs). C'est ce changement qui déclenche
    la mise à jour automatique sur les téléphones. */
-const APP_VERSION = "4.9.41";
+const APP_VERSION = "4.9.42";
 
 const $ = (s) => document.querySelector(s);
 document.getElementById("version").textContent = "Version " + APP_VERSION;
@@ -502,6 +502,7 @@ function trierInterne() {
     ${entete && (entete.de || entete.vers) ? `<div class="creneau">${IC("route")}Briefing SOFIA ${esc(entete.de || "")} → ${esc(entete.vers || "")}${entete.production ? " · produit le " + fDate(entete.production) : ""}</div>` : ""}
     <div class="creneau">${IC("horloge")}Vol du ${fJour(trier.t1)} · ${fHeure(trier.t1)} → ${fHeure(trier.t2)} (heure de Paris), jusqu'à ${alt.toLocaleString("fr-FR")} ft</div>
     <div class="creneau">${IC("coche")}<span>Cochez / décochez les NOTAM : <b id="nbCoches">0</b> iront dans le PDF.</span></div>
+    <p class="note">Le tri est une aide : en cas de doute, un NOTAM reste dans « À lire ». Les limites d'altitude du tri viennent de la ligne Q) et sont approximatives. Touchez un NOTAM pour le détail.</p>
     </details>
     <div class="bilan-btns"><button id="btnLire" class="btn-lire">${IC("livre")}Lire</button>
     <button id="btnPdf" class="btn-pdf">${IC("pdf")}PDF</button></div>
@@ -511,10 +512,12 @@ function trierInterne() {
   html = html.replace("<!--RTBA-->", lr ? '<div class="rtba-bloc">' + lr + "</div>" : "");
   chargerJsPDF();
 
-  html += `<h2 class="section">À lire <span class="pastille-nb">${r.garder.length}</span></h2>`;
-  html += r.garder.length ? r.garder.map((n) => ajouter(n)).join("") : `<p class="note">Rien ne vous concerne sur ce créneau.</p>`;
+  // 4.9.42 — listes repliées : on n'affiche que le bilan, la liste se déroule à la demande
+  html += r.garder.length
+    ? `<details class="liste-notam" id="listeALire"><summary>Voir la liste des ${r.garder.length} NOTAM à lire</summary>${r.garder.map((n) => ajouter(n)).join("")}</details>`
+    : `<p class="note">Rien ne vous concerne sur ce créneau.</p>`;
 
-  html += `<h2 class="section">Écartés <span class="pastille-nb">${nbEcartes}</span></h2>`;
+  if (nbEcartes) html += `<details class="liste-notam" id="listeEcartes"><summary>Voir les ${nbEcartes} NOTAM écartés</summary>`;
   for (const [cle, arr] of Object.entries(r.ecarter)) {
     if (!arr.length) continue;
     html += `<details class="ecartes"><summary>${esc(RAISONS[cle])} (${arr.length})</summary>${arr.map((n) => {
@@ -528,8 +531,13 @@ function trierInterne() {
       return ajouter(n, raison);
     }).join("")}</details>`;
   }
-  html += `<p class="note">Le tri est une aide : en cas de doute, un NOTAM reste dans « À lire ». Les limites d'altitude du tri viennent de la ligne Q) et sont approximatives. Touchez un NOTAM pour le détail.</p>`;
+  if (nbEcartes) html += `</details>`;
   zone.innerHTML = html;
+  zone.querySelectorAll(".liste-notam").forEach((d) => {
+    const cle = "tListe_" + d.id;
+    try { d.open = localStorage.getItem(cle) === "1"; } catch (e) {}
+    d.addEventListener("toggle", () => { try { localStorage.setItem(cle, d.open ? "1" : "0"); } catch (e) {} });
+  });
   const det = zone.querySelector(".bilan-details");
   if (det) { try { det.open = localStorage.getItem("tDetails") === "1"; } catch (e) {} det.addEventListener("toggle", () => { try { localStorage.setItem("tDetails", det.open ? "1" : "0"); } catch (e) {} }); }
   majCompteur();
