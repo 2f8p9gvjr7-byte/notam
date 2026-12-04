@@ -3,7 +3,7 @@ var toastTimer = null; // déclaré en tête : toast() peut servir dès le déma
    IMPORTANT : à chaque modification de l'appli, augmenter APP_VERSION ici
    ET VERSION dans sw.js (mêmes valeurs). C'est ce changement qui déclenche
    la mise à jour automatique sur les téléphones. */
-const APP_VERSION = "4.9.40";
+const APP_VERSION = "4.9.41";
 
 const $ = (s) => document.querySelector(s);
 document.getElementById("version").textContent = "Version " + APP_VERSION;
@@ -496,16 +496,19 @@ function trierInterne() {
 
   let html = `<div class="bilan">
     <div class="kpis"><div class="kpi lire"><b>${r.garder.length}</b><span>à lire</span></div><div class="kpi"><b>${nbEcartes}</b><span>écarté${nbEcartes > 1 ? "s" : ""}</span></div><div class="kpi"><b>${r.total}</b><span>au total</span></div></div>
-    ${entete && (entete.de || entete.vers) ? `<div class="creneau">${IC("route")}Briefing SOFIA ${esc(entete.de || "")} → ${esc(entete.vers || "")}${entete.production ? " · produit le " + fDate(entete.production) : ""}</div>` : ""}
     ${entete && entete.production && Date.now() - entete.production > 12 * 3600000 ? `<div class="creneau vieux">${IC("alerte")}Briefing produit il y a ${Math.round((Date.now() - entete.production) / 3600000) >= 48 ? Math.floor((Date.now() - entete.production) / 86400000) + " jours" : Math.round((Date.now() - entete.production) / 3600000) + " h"} : refaites-le sur SOFIA avant de voler.</div>` : ""}
+    <!--RTBA-->
+    <details class="bilan-details"><summary>Détails</summary>
+    ${entete && (entete.de || entete.vers) ? `<div class="creneau">${IC("route")}Briefing SOFIA ${esc(entete.de || "")} → ${esc(entete.vers || "")}${entete.production ? " · produit le " + fDate(entete.production) : ""}</div>` : ""}
     <div class="creneau">${IC("horloge")}Vol du ${fJour(trier.t1)} · ${fHeure(trier.t1)} → ${fHeure(trier.t2)} (heure de Paris), jusqu'à ${alt.toLocaleString("fr-FR")} ft</div>
     <div class="creneau">${IC("coche")}<span>Cochez / décochez les NOTAM : <b id="nbCoches">0</b> iront dans le PDF.</span></div>
+    </details>
     <div class="bilan-btns"><button id="btnLire" class="btn-lire">${IC("livre")}Lire</button>
     <button id="btnPdf" class="btn-pdf">${IC("pdf")}PDF</button></div>
   </div>`;
   dernierTri = { r, t1: trier.t1, t2: trier.t2, alt, entete, rtba: rtbaPendant(r, trier.t1, trier.t2) };
   const lr = htmlRTBA(dernierTri.rtba);
-  if (lr) html = html.replace('<div class="creneau">' + IC("coche"), '<div class="rtba-bloc">' + lr + '</div><div class="creneau">' + IC("coche"));
+  html = html.replace("<!--RTBA-->", lr ? '<div class="rtba-bloc">' + lr + "</div>" : "");
   chargerJsPDF();
 
   html += `<h2 class="section">À lire <span class="pastille-nb">${r.garder.length}</span></h2>`;
@@ -527,6 +530,8 @@ function trierInterne() {
   }
   html += `<p class="note">Le tri est une aide : en cas de doute, un NOTAM reste dans « À lire ». Les limites d'altitude du tri viennent de la ligne Q) et sont approximatives. Touchez un NOTAM pour le détail.</p>`;
   zone.innerHTML = html;
+  const det = zone.querySelector(".bilan-details");
+  if (det) { try { det.open = localStorage.getItem("tDetails") === "1"; } catch (e) {} det.addEventListener("toggle", () => { try { localStorage.setItem("tDetails", det.open ? "1" : "0"); } catch (e) {} }); }
   majCompteur();
   if (window.majCarte && !document.getElementById("tab-carte").hidden && document.getElementById("tab-carte").classList.contains("actif")) window.majCarte();
 }

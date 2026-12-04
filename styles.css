@@ -565,3 +565,10 @@ h2.section .pastille-nb { text-transform: none; letter-spacing: 0; }
 .colle-resume .effacer-petit { background: none; border: 0; color: var(--doux); font-size: 16px; padding: 2px 8px; }
 .vol-carte .champ textarea.gros-texte:placeholder-shown { height: 46px; min-height: 46px; font: 14px/1.2 system-ui, sans-serif; padding-top: 13px; }
 .vol-carte .champ textarea:placeholder-shown + .effacer { display: none; }
+
+/* 4.9.41 — lignes d'info du bilan repliées sous « Détails » */
+.bilan-details { margin: 2px 0 4px; }
+.bilan-details summary { list-style: none; cursor: pointer; color: var(--doux); font-size: 13.5px; padding: 4px 0; }
+.bilan-details summary::-webkit-details-marker { display: none; }
+.bilan-details summary::before { content: "▸ "; }
+.bilan-details[open] summary::before { content: "▾ "; }
