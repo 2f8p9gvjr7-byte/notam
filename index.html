@@ -85,9 +85,13 @@
 
     <!-- Trier un briefing -->
     <section id="tab-trier" class="tab actif">
-      <button id="tColler" class="gros-coller"><svg class="ico"><use href="#i-brief"/></svg>Coller le briefing SOFIA</button>
-      <p class="aide aide-courte">Copiez le briefing dans SOFIA, puis touchez ce bouton (sur PC : Ctrl+V dans le cadre). Heure, durée et plafond sont repris.</p>
       <div class="vol-carte">
+      <button id="tColler" class="gros-coller"><svg class="ico"><use href="#i-brief"/></svg>Coller le briefing SOFIA</button>
+      <div id="tColle" class="colle-resume" hidden><svg class="ico"><use href="#i-coche"/></svg><span id="tColleTxt">Briefing collé</span><button id="tVoirTexte" class="lien-petit-btn">Voir le texte</button><button id="tEffacer2" class="effacer-petit" aria-label="Effacer le briefing">✕</button></div>
+      <div class="champ" id="tChamp">
+        <textarea id="tTexte" class="long gros-texte" spellcheck="false" placeholder="Sur PC : Ctrl+V ici"></textarea>
+        <button id="tEffacer" class="effacer" aria-label="Effacer">✕</button>
+      </div>
       <div class="vol-titre">Votre vol<button id="tMaintenant" class="lien-petit-btn"><svg class="ico"><use href="#i-horloge"/></svg>Départ maintenant</button></div>
       <div class="reglages">
         <label>Départ (heure de Paris)<input id="tDep" type="datetime-local"></label>
@@ -100,10 +104,6 @@
         </label>
         <label>Altitude max (ft)<input id="tAlt" type="number" inputmode="numeric" step="500" min="500" value="4500"></label>
       </div>
-      </div>
-      <div class="champ">
-        <textarea id="tTexte" class="long gros-texte" spellcheck="false" placeholder="Collez ici le briefing SOFIA complet (sélectionner tout → copier)"></textarea>
-        <button id="tEffacer" class="effacer" aria-label="Effacer">✕</button>
       </div>
 
       <div id="tResultat"></div>

@@ -3,7 +3,7 @@ var toastTimer = null; // déclaré en tête : toast() peut servir dès le déma
    IMPORTANT : à chaque modification de l'appli, augmenter APP_VERSION ici
    ET VERSION dans sw.js (mêmes valeurs). C'est ce changement qui déclenche
    la mise à jour automatique sur les téléphones. */
-const APP_VERSION = "4.9.39";
+const APP_VERSION = "4.9.40";
 
 const $ = (s) => document.querySelector(s);
 document.getElementById("version").textContent = "Version " + APP_VERSION;
@@ -461,7 +461,7 @@ document.addEventListener("click", (e) => {
   const rc = document.getElementById("rtbaCarte"); if (rc) { rc.innerHTML = htmlRTBA(dernierTri && dernierTri.rtba); rc.hidden = !rc.innerHTML; }
 });
 function trier() {
-  try { trierInterne(); }
+  try { trierInterne(); if (typeof majPliage === "function") majPliage(); }
   catch (err) {
     $("#tResultat").innerHTML = `<div class="erreur">Le tri n'a pas pu se faire (${esc(err && err.message || err)}).<br>Vérifiez en bas de l'écran que la version est bien ${APP_VERSION}, puis fermez et rouvrez l'appli.</div>`;
   }
@@ -536,6 +536,19 @@ tAlt.addEventListener("input", trier);
 tTexte.addEventListener("input", trier);
 $("#tMaintenant").addEventListener("click", departMaintenant);
 $("#tEffacer").addEventListener("click", () => { tTexte.value = ""; trier(); tTexte.focus(); });
+// 4.9.40 — texte collé replié : une ligne « Briefing collé · N NOTAM », le texte reste consultable
+let texteDeplie = false;
+function majPliage() {
+  const plein = tTexte.value.trim().length > 0;
+  if (!plein) texteDeplie = false;
+  $("#tChamp").hidden = plein && !texteDeplie;
+  $("#tColle").hidden = !plein;
+  const n = dernierTri && dernierTri.r ? dernierTri.r.total : 0;
+  $("#tColleTxt").textContent = `Briefing collé · ${n} NOTAM`;
+  $("#tVoirTexte").textContent = texteDeplie ? "Masquer le texte" : "Voir le texte";
+}
+$("#tVoirTexte").addEventListener("click", () => { texteDeplie = !texteDeplie; majPliage(); });
+$("#tEffacer2").addEventListener("click", () => { tTexte.value = ""; trier(); });
 $("#tColler").addEventListener("click", async () => {
   try {
     const t = await navigator.clipboard.readText();
