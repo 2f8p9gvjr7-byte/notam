@@ -636,3 +636,18 @@ h2.section { text-transform: none !important; letter-spacing: 0 !important; }
 /* textes orange plus foncés sur fond clair (les boutons gardent l'orange vif) */
 .notam .quand, .lect .quand, .groupe h2, details.groupe summary, .details h3, .liste-titre, .statut.horsligne { color: #b86e00; }
 h1 { color: #e08e0b; }
+/* 4.9.45 — contraste renforcé (lisible sans lunettes, en plein soleil) */
+:root { --doux: #47536b; --texte: #111a2b; }
+.kpi b { font-size: 34px !important; font-weight: 800; color: var(--texte); }
+.kpi.lire b { color: #c45f00; }
+.kpi span { font-size: 15px; font-weight: 600; color: var(--doux); }
+.kpi { background: #e9eef6 !important; }
+.btn-lire { color: #a85400; border-color: #e08e0b; background: #fff8ec; }
+.reglages label { font-weight: 600; color: var(--doux); }
+.reglages input, .reglages select { background: #e9eef6 !important; font-weight: 600; }
+.bilan-details summary, .liste-notam > summary { color: var(--texte) !important; font-weight: 600; }
+.lien-petit-btn { font-weight: 700; }
+.colle-resume { color: #1b5e20 !important; }
+.rtba-ligne.rtba-calme, .rtba-vu { color: #1b5e20 !important; }
+.onglets button { color: var(--doux); font-weight: 600; }
+.notam .quand, .lect .quand { color: #a85400; font-weight: 600; }
