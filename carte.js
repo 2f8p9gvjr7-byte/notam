@@ -536,7 +536,7 @@
     const h = d && typeof htmlRTBA === "function" ? htmlRTBA(d.rtba) : "";
     el.innerHTML = h; el.hidden = !h;
     const bloc = document.querySelector("#tResultat .rtba-bloc");   // même verdict dans Briefing
-    if (bloc) bloc.innerHTML = h;
+    if (bloc && h) bloc.innerHTML = h;   // 4.9.44 : ne pas effacer la ligne « RTBA : aucune… / pas encore publiées »
   }
   function bandeauCreneau(parent) {
     majRTBA();

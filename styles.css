@@ -586,3 +586,53 @@ h2.section .pastille-nb { text-transform: none; letter-spacing: 0; }
 .rtba-ligne .ico { width: 16px; height: 16px; vertical-align: -3px; }
 .rtba-ligne.rtba-attente { color: #ffcc80; background: rgba(255,152,0,.12); border-color: rgba(255,152,0,.55); }
 .rtba-ligne.rtba-calme { color: #a5d6a7; background: rgba(76,175,80,.08); border-color: rgba(76,175,80,.4); }
+
+
+/* ================= 4.9.44 — Thème clair apaisé (style « Ordonnance ») =================
+   Fonds clairs, pas de cadres (fonds teintés), police normale, une couleur d'accent.
+   Les commandes posées sur la carte restent sombres (lisibles sur tous les fonds). */
+:root {
+  --fond: #f4f6fa; --carte: #ffffff; --carte2: #eef2f8; --bord: #e3e8f0;
+  --texte: #1b2536; --doux: #64708a; --orange: #f0a01a; --vert: #2e7d32; --rouge: #c62828; --bleu: #2f62d6;
+}
+html, body { background: var(--fond); color: var(--texte); }
+.carte, .bilan, .vol-carte { border-color: transparent !important; border-radius: 20px !important; box-shadow: 0 1px 2px rgba(20,30,60,.04); }
+.onglets { background: #fff; }
+.onglets button.actif { color: #1a1a1a; }
+.kpi { background: #f1f4f9 !important; border-color: transparent !important; padding: 12px 6px !important; }
+.kpi b, .reglages input, .reglages select, h1 { font-family: inherit !important; letter-spacing: 0 !important; }
+.kpi b { font-size: 30px !important; }
+h1 { font-weight: 800; }
+.vol-titre { text-transform: none !important; letter-spacing: 0 !important; font-size: 17px !important; color: var(--texte) !important; }
+.reglages input, .reglages select, textarea, input[type="text"], input[type="number"], input[type="search"], select {
+  background: #f1f4f9 !important; color: var(--texte) !important; border-color: transparent !important; }
+.reglages input, .reglages select { font-size: 17px !important; }
+.lien-petit-btn { border-color: transparent !important; color: var(--bleu) !important; background: transparent !important; }
+.colle-resume { background: transparent !important; padding-left: 0 !important; color: var(--vert) !important; }
+.liste-notam > summary { background: transparent !important; border-color: transparent !important; padding-left: 4px !important; color: var(--texte) !important; }
+h2.section { text-transform: none !important; letter-spacing: 0 !important; }
+.bouton-tete, header .lien-petit-btn, header a, header button { background: #fff !important; border-color: var(--bord) !important; color: var(--texte) !important; }
+.poignee, .inter { background: #cfd7e4; }
+.pastille-nb { background: #e6edfb; color: var(--bleu); }
+.pastille-nb.alerte { background: #fdecec; color: var(--rouge); }
+.creneau.vieux { color: var(--rouge) !important; }
+/* lignes RTBA et couloir : couleurs foncées sur fonds pâles */
+.rtba-ligne { color: #b71c1c; background: #fdecec; border-color: #f5c2c2; }
+.rtba-ligne small { color: #7a4b4b; }
+.rtba-btn { border-color: #e57373; color: #b71c1c; }
+.rtba-vu, .rtba-ligne.rtba-calme { color: #2e7d32 !important; background: #edf7ee !important; border-color: #c3e3c5 !important; }
+.rtba-vu a { color: #2e7d32; }
+.rtba-proche, .rtba-ligne.rtba-attente { color: #8a4b00 !important; background: #fff4e0 !important; border-color: #f3cf8f !important; }
+.couloir-ok { color: var(--bleu); }
+.couloir-alerte { color: #a15c00; } .couloir-alerte a { color: #a15c00; }
+.zone-periode.expiree, .zone-alerte { color: var(--rouge) !important; }
+.i-notam { color: #8e24aa; }
+.num-carte { border-color: #fff; }
+.seg { background: #e9eef6; border-color: transparent; }
+.seg button.on, .seg button.actif { background: var(--bleu); color: #fff; }
+.seg-niveau1 button.on { background: #fff; color: var(--texte); box-shadow: 0 1px 3px rgba(20,30,60,.12); }
+.feuille-corps { background: var(--fond); border-top: 0; box-shadow: 0 -4px 20px rgba(20,30,60,.15); }
+.feuille-titre { text-transform: none; letter-spacing: 0; font-size: 14px; }
+/* textes orange plus foncés sur fond clair (les boutons gardent l'orange vif) */
+.notam .quand, .lect .quand, .groupe h2, details.groupe summary, .details h3, .liste-titre, .statut.horsligne { color: #b86e00; }
+h1 { color: #e08e0b; }
