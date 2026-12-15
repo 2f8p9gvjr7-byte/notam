@@ -289,8 +289,8 @@
     return { cle: "ok", txt: z.fin ? `jusqu'au ${jourZ(z.fin)}` : z.debut ? `depuis le ${jourZ(z.debut)}` : "" };
   }
   const horsPeriode = (z) => { const c = etatPeriode(z).cle; return c === "expiree" || c === "future"; };
-  let masquerZones = false, masquerNotam = false, masquerAzba = false, azbaRouteSeule = true;
-  try { masquerZones = localStorage.getItem("cSansZones") === "1"; masquerNotam = localStorage.getItem("cSansNotam") === "1"; masquerAzba = localStorage.getItem("cSansAzba") === "1"; azbaRouteSeule = localStorage.getItem("cAzbaRoute") !== "0"; } catch (e) {}
+  let masquerZones = false, masquerNotam = false, masquerAzba = false, azbaRouteSeule = true, azbaReseau = false;
+  try { masquerZones = localStorage.getItem("cSansZones") === "1"; masquerNotam = localStorage.getItem("cSansNotam") === "1"; masquerAzba = localStorage.getItem("cSansAzba") === "1"; azbaRouteSeule = localStorage.getItem("cAzbaRoute") !== "0"; azbaReseau = localStorage.getItem("cAzbaReseau") === "1"; } catch (e) {}
   const zoneAffichee = (z) => !masquerZones && z.visible !== false && !horsPeriode(z);
   const ICO = (i, c) => `<svg class="ico${c ? " " + c : ""}"><use href="#i-${i}"/></svg>`;
 
@@ -804,7 +804,9 @@
     return new Set(actives.map(([n]) => n).filter((n) => !v[n].connu || v[n].coupe || v[n].dist < 3));
   };
   const nbAzba = () => rtbaActives().length;
-  const couleurRTBA = (z) => (/^(SFC|0\b)/i.test((z && z.bas) || "") ? "#d32f2f" : "#1565c0");
+  // 4.9.51 — mêmes couleurs que la carte AZBA du SIA : plancher au sol = rouge foncé, plancher > 0 = rose
+  const auSol = (z) => /^(SFC|0\b)/i.test((z && z.bas) || "");
+  const couleurRTBA = (z) => (auSol(z) ? "#b3261e" : "#e57373");
   const horairesRTBA = (plages) => plages.map(([a, b]) => `${fHeure(a)}→${fHeure(b)} Paris (${fUTC(a)}→${fUTC(b)} UTC)`).join(", ");
   function dessinerRTBA() {
     if (masquerAzba || !ofmCouche) return;
@@ -812,23 +814,20 @@
     RESEAU_RTBA.forEach((nom) => {
       const polys = polysZone(nom); if (!polys) return;
       const z = ZONES_R[nom], plages = parNom.get(nom);
-      const loin = plages && concerne && !concerne.has(nom);
+      if (!plages && !azbaReseau) return;                       // réseau inactif : seulement si demandé (Couches)
+      const pres = plages && (!concerne || concerne.has(nom));  // coupe la route ou à moins de 3 NM
       polys.forEach((poly) => {
         if (!plages) {
-          L.polygon(poly, { color: "#607d8b", weight: 1.2, fillColor: "#90a4ae", fillOpacity: 0.07, dashArray: "4 4", interactive: !editionRoute && !dessinZone })
-            .bindPopup(`<b>RTBA ${esc(nom)}${z.nom ? " " + esc(z.nom) : ""}</b><br>Pas d'activation pendant votre créneau dans les NOTAM récupérés.<br>${esc(z.bas)} → ${esc(z.haut)} <small>(limites FFVP)</small><br><small class="ofm-approx">Hors créneaux d'activité, des appareils peuvent voler en basse altitude dans le réseau. Tracé FFVP du ${ZONES_R_EDITION}, simplifié.</small>`, { maxWidth: 280 })
+          L.polygon(poly, { color: "#90a4ae", weight: 1, fillColor: "#90a4ae", fillOpacity: 0.05, dashArray: "3 5", interactive: !editionRoute && !dessinZone })
+            .bindPopup(`<b>RTBA ${esc(nom)}</b><br>Pas d'activation pendant votre vol.<br>${esc(z.bas)} → ${esc(z.haut)}`, { maxWidth: 260 })
             .addTo(ofmCouche);
-        } else if (loin) {
-          L.polygon(poly, { color: "#b26a00", weight: 1.4, fillColor: "#ffb74d", fillOpacity: 0.1, dashArray: "4 4", interactive: !editionRoute && !dessinZone })
-            .bindPopup(`<b>RTBA ${esc(nom)}${z.nom ? " " + esc(z.nom) : ""}</b><br>Active ${horairesRTBA(plages)}, mais ne coupe pas votre route.<br>${esc(z.bas)} → ${esc(z.haut)} <small>(limites FFVP)</small>`, { maxWidth: 280 })
-            .addTo(ofmCouche);
-        } else {
-          const c = couleurRTBA(z);
-          const pol = L.polygon(poly, { color: c, weight: 2.5, fillColor: c, fillOpacity: 0.2, dashArray: "2 4", interactive: !editionRoute && !dessinZone })
-            .bindPopup(`<b>RTBA ${esc(nom)}${z.nom ? " " + esc(z.nom) : ""}</b><br>Active ${horairesRTBA(plages)}<br>${esc(z.bas)} → ${esc(z.haut)} <small>(limites FFVP)</small><br><small class="ofm-approx">D'après le NOTAM RTBA récupéré · tracé FFVP du ${ZONES_R_EDITION}, simplifié : la carte AZBA officielle fait foi.</small>`, { maxWidth: 280 })
-            .addTo(ofmCouche);
-          L.marker(pol.getBounds().getCenter(), { icon: L.divIcon({ className: "", html: `<span class="zone-nom" style="color:${c}">${esc(nom)}</span>`, iconSize: null, iconAnchor: [0, 0] }), interactive: false }).addTo(ofmCouche);
+          return;
         }
+        const c = couleurRTBA(z);
+        const pol = L.polygon(poly, { color: c, weight: pres ? 2.5 : 1.2, fillColor: c, fillOpacity: pres ? (auSol(z) ? 0.45 : 0.35) : 0.18, interactive: !editionRoute && !dessinZone })
+          .bindPopup(`<b>RTBA ${esc(nom)}</b> active<br>${horairesRTBA(plages)}<br>${esc(z.bas)} → ${esc(z.haut)}${pres ? "" : "<br>Ne coupe pas votre route."}<br><small class="ofm-approx">Tracé simplifié : la carte AZBA du SIA fait foi.</small>`, { maxWidth: 280 })
+          .addTo(ofmCouche);
+        if (pres) L.marker(pol.getBounds().getCenter(), { icon: L.divIcon({ className: "", html: `<span class="zone-nom" style="color:${c}">${esc(nom)}</span>`, iconSize: null, iconAnchor: [0, 0] }), interactive: false }).addTo(ofmCouche);
       });
     });
   }
@@ -838,8 +837,9 @@
     RESEAU_RTBA.forEach((nom) => {
       const polys = polysZone(nom); if (!polys) return;
       const plages = parNom.get(nom), loin = plages && concerne && !concerne.has(nom);
+      if (!plages && !azbaReseau) return;
       const etat = !plages ? "pale" : loin ? "loin" : "active";
-      const c = etat === "pale" ? "#607d8b" : etat === "loin" ? "#b26a00" : couleurRTBA(ZONES_R[nom]);
+      const c = etat === "pale" ? "#90a4ae" : couleurRTBA(ZONES_R[nom]);
       polys.forEach((poly) => res.push({ nom, pale: etat !== "active", c, p: poly.map(([la, lo]) => proj(la, lo)) }));
     });
     return res;
@@ -1908,8 +1908,8 @@
       <div class="feuille-titre">Couches</div>
       <div class="ligne-resume">${ICO("notam", "i-notam")}<span class="zs-t">NOTAM<small>du briefing SOFIA</small></span><span class="pastille-nb">${places}/${items.length}</span>${sw("notam", !masquerNotam)}</div>
       <div class="ligne-resume">${ICO("zone", "i-zone")}<span class="zs-t">Mes zones<small>ZRT saisies depuis les SUP AIP</small></span><span class="pastille-nb">${zVis}/${zones.length}</span>${sw("zones", !masquerZones)}</div>
-      <div class="ligne-resume">${ICO("carte", "i-zone")}<span class="zs-t">AZBA / RTBA<small>réseau complet en pâle · actives pendant le vol en couleur</small></span><span class="pastille-nb">${nbAzba()}</span>${sw("azba", !masquerAzba)}</div>
-      <div class="ligne-resume"><span class="zs-t" style="padding-left:34px">AZBA : route seulement<small>en couleur, seules les branches qui coupent la route ou passent à moins de 3 NM</small></span>${sw("azbaRoute", azbaRouteSeule)}</div>
+      <div class="ligne-resume">${ICO("carte", "i-zone")}<span class="zs-t">AZBA / RTBA<small>branches actives pendant votre vol, couleurs du SIA</small></span><span class="pastille-nb">${nbAzba()}</span>${sw("azba", !masquerAzba)}</div>
+      <div class="ligne-resume"><span class="zs-t" style="padding-left:34px">Réseau RTBA inactif<small>tracé gris pâle des branches non actives</small></span>${sw("azbaReseau", azbaReseau)}</div>
       <div class="ligne-resume">${ICO("cercle", "i-cercle")}<span class="zs-t">Cercles indicatifs<small>centre et rayon de la ligne Q</small></span>${sw("cercles", !masquerCercles)}</div>
       <div class="ligne-resume couloir-ligne">${ICO("route", "i-route")}<span class="zs-t">Couloir SOFIA<small>demi-couloir demandé dans SOFIA</small></span>${sw("couloir", couloirOn)}</div>
       <div class="couloir-reglage"${couloirOn ? "" : " hidden"}>
@@ -1960,7 +1960,7 @@
       if (k === "notam") { masquerNotam = !masquerNotam; try { localStorage.setItem("cSansNotam", masquerNotam ? "1" : "0"); } catch (err) {} }
       if (k === "zones") { masquerZones = !masquerZones; try { localStorage.setItem("cSansZones", masquerZones ? "1" : "0"); } catch (err) {} }
       if (k === "azba") { masquerAzba = !masquerAzba; try { localStorage.setItem("cSansAzba", masquerAzba ? "1" : "0"); } catch (err) {} }
-      if (k === "azbaRoute") { azbaRouteSeule = !azbaRouteSeule; try { localStorage.setItem("cAzbaRoute", azbaRouteSeule ? "1" : "0"); } catch (err) {} }
+      if (k === "azbaReseau") { azbaReseau = !azbaReseau; try { localStorage.setItem("cAzbaReseau", azbaReseau ? "1" : "0"); } catch (err) {} }
       if (k === "couloir") { couloirOn = !couloirOn; try { localStorage.setItem("cCouloirOff", couloirOn ? "0" : "1"); } catch (err) {} }
       if (k === "cercles") { masquerCercles = !masquerCercles; try { localStorage.setItem("cSansCercles", masquerCercles ? "1" : "0"); } catch (err) {} if (typeof majBoutons === "function") majBoutons(); }
       afficherZones(); rafraichir(); majCouches(); majBadgeCouches();

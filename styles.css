@@ -666,3 +666,7 @@ header .lien-haut { padding: 6px 9px; }
 header h1 { margin-right: 6px; }
 header .entete-droite { gap: 4px; }
 header .lien-haut { padding: 6px 8px; }
+
+/* 4.9.51 — carte d'abord : pas de texte RTBA au-dessus (il est dans Briefing), route sous la carte */
+#rtbaCarte.rtba-carte-off { display: none !important; }
+#ofmBloc .route-barre { margin-top: 8px; }

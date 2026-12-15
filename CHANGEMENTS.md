@@ -1,3 +1,12 @@
+# Q-code — version 4.9.51 (15/12/2026)
+
+- En-tête dans l'ordre d'utilisation : SOFIA, RTBA, AZBA.
+- Onglet Carte : la carte vient directement (plus de cadre RTBA au-dessus, il reste dans Briefing) ;
+  la ligne de route passe sous la carte.
+- RTBA sur la carte aux couleurs du SIA : rouge foncé = plancher au sol, rose = plancher > 0.
+  Seules les branches actives sont dessinées ; nom affiché seulement si elles coupent la route ou
+  passent à moins de 3 NM. Réseau inactif masqué par défaut (Couches › « Réseau RTBA inactif »).
+
 # Q-code — version 4.9.50 (15/12/2026)
 
 - **Bouton RTBA en haut** (à gauche de SOFIA) : après un briefing SOFIA large et « Copier SOFIA »,

@@ -47,8 +47,8 @@
   <header>
     <h1>NOTAM</h1>
     <div class="entete-droite">
-      <button id="btnRtba" class="lien-haut rtba-haut" title="Coller la copie SOFIA large : l'appli n'en garde que le RTBA"><svg class="ico"><use href="#i-brief"/></svg>RTBA</button>
       <a class="lien-haut" href="https://sofia-briefing.aviation-civile.gouv.fr/" target="_blank" rel="noopener"><svg class="ico"><use href="#i-globe"/></svg>SOFIA</a>
+      <button id="btnRtba" class="lien-haut rtba-haut" title="Coller la copie SOFIA large : l'appli n'en garde que le RTBA"><svg class="ico"><use href="#i-brief"/></svg>RTBA</button>
       <a class="lien-haut" href="https://www.sia.aviation-civile.gouv.fr/schedules" target="_blank" rel="noopener"><svg class="ico"><use href="#i-carte"/></svg>AZBA</a>
       <button id="btnAide" class="lien-haut aide-btn" aria-label="Mode d'emploi"><svg class="ico"><use href="#i-aide"/></svg></button>
       <div id="statut" class="statut" title="État de la connexion">●</div>
@@ -134,7 +134,7 @@
         <button id="fondBossy">🗺 Bossy</button>
         <button id="fond250">250k</button>
       </div>
-      <div id="rtbaCarte" hidden></div>
+      <div id="rtbaCarte" class="rtba-carte-off" hidden></div>
       <div id="azbaImport" class="azba-import" hidden>
         <b>Coller le NOTAM RTBA séparé</b>
         <p>Gardez votre briefing de route en couloir étroit. Sur SOFIA, faites une requête large (FIR ou grand couloir) pour le jour du vol, copiez la page, collez-la ici : l'appli n'en garde que les créneaux RTBA, <b>aucun NOTAM ne s'ajoute à votre liste</b>. Vous pouvez aussi coller le seul NOTAM « ZONES AIRFORCE RTBA ACT ».</p>
@@ -159,11 +159,11 @@
           <input id="ofmRoute" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Tapez la route : LFGY LFSN">
           <button id="ofmRouteOk">Tracer</button>
         </div>
-        <div class="route-barre"><svg class="ico"><use href="#i-route"/></svg><div id="ofmRouteInfo" class="route-info"></div><button id="routeCrayon" aria-label="Modifier la route"><svg class="ico"><use href="#i-crayon"/></svg></button></div>
 
         <input id="bossyFichier" type="file" hidden>
         <input id="c250Fichier" type="file" hidden>
         <div id="ofmMap" class="ofm-map"></div>
+        <div class="route-barre"><svg class="ico"><use href="#i-route"/></svg><div id="ofmRouteInfo" class="route-info"></div><button id="routeCrayon" aria-label="Modifier la route"><svg class="ico"><use href="#i-crayon"/></svg></button></div>
         <p id="fondEdition" class="note" hidden>Carte Bossy enregistrée sur cet appareil · <label class="lien" for="bossyFichier">charger une autre édition</label></p>
         <button id="ofmQuitter" class="ofm-quitter">✕ Quitter</button>
         <p class="note note-ofm">Fond OFM : cycle AIRAC en cours, connexion requise · touchez un numéro pour le détail.</p>
