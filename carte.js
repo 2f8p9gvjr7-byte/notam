@@ -811,6 +811,7 @@
   function dessinerRTBA() {
     if (masquerAzba || !ofmCouche) return;
     const actives = rtbaActives(), parNom = new Map(actives), concerne = rtbaConcerneRoute(actives);
+    const etiquettes = [];   // 4.9.52 : noms regroupés quand des branches se superposent (« R45NS · R45S1 »)
     RESEAU_RTBA.forEach((nom) => {
       const polys = polysZone(nom); if (!polys) return;
       const z = ZONES_R[nom], plages = parNom.get(nom);
@@ -827,9 +828,15 @@
         const pol = L.polygon(poly, { color: c, weight: pres ? 2.5 : 1.2, fillColor: c, fillOpacity: pres ? (auSol(z) ? 0.45 : 0.35) : 0.18, interactive: !editionRoute && !dessinZone })
           .bindPopup(`<b>RTBA ${esc(nom)}</b> active<br>${horairesRTBA(plages)}<br>${esc(z.bas)} → ${esc(z.haut)}${pres ? "" : "<br>Ne coupe pas votre route."}<br><small class="ofm-approx">Tracé simplifié : la carte AZBA du SIA fait foi.</small>`, { maxWidth: 280 })
           .addTo(ofmCouche);
-        if (pres) L.marker(pol.getBounds().getCenter(), { icon: L.divIcon({ className: "", html: `<span class="zone-nom" style="color:${c}">${esc(nom)}</span>`, iconSize: null, iconAnchor: [0, 0] }), interactive: false }).addTo(ofmCouche);
+        if (pres) {
+          const ll = pol.getBounds().getCenter();
+          const g = etiquettes.find((e) => e.ll.distanceTo(ll) < 15000);
+          if (g) { if (!g.noms.includes(nom)) g.noms.push(nom); if (auSol(z)) g.c = c; }
+          else etiquettes.push({ ll, noms: [nom], c });
+        }
       });
     });
+    etiquettes.forEach((e) => L.marker(e.ll, { icon: L.divIcon({ className: "", html: `<span class="zone-nom" style="color:${e.c}">${e.noms.map(esc).join(" · ")}</span>`, iconSize: null, iconAnchor: [0, 0] }), interactive: false }).addTo(ofmCouche));
   }
   function rtbaPx() {
     if (!cal || masquerAzba) return [];

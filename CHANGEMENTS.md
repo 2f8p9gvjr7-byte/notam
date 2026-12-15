@@ -1,3 +1,8 @@
+# Q-code — version 4.9.52 (15/12/2026)
+
+- Carte : les noms de branches RTBA qui se superposent sont regroupés en une seule étiquette
+  (ex. « R45NS · R45S1 ») au lieu de s'écrire l'un sur l'autre.
+
 # Q-code — version 4.9.51 (15/12/2026)
 
 - En-tête dans l'ordre d'utilisation : SOFIA, RTBA, AZBA.
