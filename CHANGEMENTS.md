@@ -1,3 +1,10 @@
+# Q-code — version 4.9.50 (15/12/2026)
+
+- **Bouton RTBA en haut** (à gauche de SOFIA) : après un briefing SOFIA large et « Copier SOFIA »,
+  une touche suffit. L'appli lit le presse-papiers, n'en garde que le RTBA (aucun NOTAM ajouté),
+  met à jour la ligne RTBA du Briefing et la carte. Si le presse-papiers est refusé, le cadre de
+  collage manuel s'ouvre. Le bouton AZBA ouvre toujours le site du SIA.
+
 # Q-code — version 4.9.49 (15/12/2026)
 
 ## Corrections de la 4.9.48 (AZBA)

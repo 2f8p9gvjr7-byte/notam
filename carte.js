@@ -2002,6 +2002,7 @@
     rafraichir();
   });
   $("#azbaAnnuler").addEventListener("click", () => { $("#azbaImport").hidden = true; });
+  window.rafraichirCarte = () => rafraichir();
   document.addEventListener("click", (e) => {
     if (e.target && e.target.id === "azbaSepareEffacer") {
       e.preventDefault();

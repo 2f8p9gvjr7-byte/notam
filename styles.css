@@ -657,3 +657,12 @@ h1 { color: #e08e0b; }
 .rtba-ligne.rtba-calme, .rtba-vu { color: #1b5e20 !important; }
 .onglets button { color: var(--doux); font-weight: 600; }
 .notam .quand, .lect .quand { color: #a85400; font-weight: 600; }
+
+/* 4.9.50 — bouton RTBA dans l'en-tête */
+.entete-droite { gap: 6px; }
+.lien-haut.rtba-haut { color: #b71c1c; border-color: #f0b4b4; background: #fff5f5; cursor: pointer; font: inherit; font-size: 13px; font-weight: 700; }
+header .lien-haut.rtba-haut { color: #b71c1c !important; border-color: #f0b4b4 !important; background: #fff5f5 !important; }
+header .lien-haut { padding: 6px 9px; }
+header h1 { margin-right: 6px; }
+header .entete-droite { gap: 4px; }
+header .lien-haut { padding: 6px 8px; }
