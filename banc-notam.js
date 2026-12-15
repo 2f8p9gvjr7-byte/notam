@@ -1,5 +1,5 @@
 // Banc de tests du tri des NOTAM (codes.js). Usage : node banc.js [chemin/codes.js]
-// Lancer avec : node banc-notam.js  (doit afficher « 47/47 cas corrects » avant chaque nouvelle version)
+// Lancer avec : node banc-notam.js  (doit afficher « 55/55 cas corrects » avant chaque nouvelle version)
 const C = require(process.argv[2] || require("path").join(__dirname, "codes.js"));
 const U = (s) => { const [d, h] = s.split(" "); const [y, mo, j] = d.split("-").map(Number); const [hh, mm] = h.split(":").map(Number); return Date.UTC(y, mo - 1, j, hh, mm); };
 // Vol de référence : lun. 30/11/2026, départ 09:00 UTC, 2 h, plafond 6500 ft
@@ -75,6 +75,29 @@ for (const [nom, txt, att, dep, dur, alt] of CAS) {
 }
 const rc = C.trierBriefing(coll, DEP, DUR, ALT);
 if (rc.total === 2 && rc.garder.length === 1) ok++; else ko.push(`Deux NOTAM collés sur une ligne : ${rc.total} trouvé(s), ${rc.garder.length} à lire (attendu 2 et 1)`);
-console.log(`${ok}/${CAS.length + 1} cas corrects`.replace(String(CAS.length + 1), String(CAS.length + 3)));
+// ---- 4.9.49 : RTBA (branches actives) — le NOTAM RTBA est retiré de la liste mais ses branches doivent rester lues ----
+const RT = "LFFA-R7002/26\nQ) LFFF/QRRCA/IV/BO/W/000/065/4700N00500E200\nA) LFFF LFEE B) 2611300500 C) 2611302300\nE) ZONES AIRFORCE RTBA ACT\nZONE R45A / 0800-1000:ACTIVE\nZONE R45S1 / 1300-1500:ACTIVE\nF) SFC G) FL065\n";
+const AUTRE = N({ q: "LFEE/QMRLC/IV/NBO/A/000/999/4840N00613E005", e: "RWY CLSD" });
+let nbRt = 0;
+const rtCas = (nom, cond) => { nbRt++; if (cond) ok++; else ko.push(nom); };
+{ // briefing qui contient le NOTAM RTBA
+  const r = C.trierBriefing(AUTRE + "\n" + RT, DEP, DUR, ALT); C.separerRTBA(r);
+  const z = C.rtbaDuBriefing(r, DEP, DEP + DUR * 60000);
+  rtCas("RTBA dans le briefing : NOTAM RTBA retiré de la liste", r.garder.every((n) => !C.estRTBA(n)) && r.rtbaNotams.length === 1);
+  rtCas("RTBA dans le briefing : R45A active 09:00-11:00 retrouvée malgré le retrait (bug 4.9.48)", !!z.R45A);
+  rtCas("RTBA dans le briefing : R45S1 (14:00-16:00 Paris, hors vol) non retenue", !z.R45S1);
+}
+{ // collage séparé : NOTAM complet, couverture connue
+  const s = C.lireRTBATexte(RT, DEP, DEP + DUR * 60000);
+  rtCas("Collage séparé : R45A retrouvée", !!s.zones.R45A && s.notams === 1);
+  rtCas("Collage séparé : couverture = fin du NOTAM", s.couvert === U("2026-11-30 23:00") && !s.sansDates);
+  const s2 = C.lireRTBATexte(RT, U("2026-12-02 09:00"), U("2026-12-02 11:00"));
+  rtCas("Collage séparé ancien : rien d'actif ET couverture avant le vol (pas de fausse assurance)", !Object.keys(s2.zones).length && s2.couvert < U("2026-12-02 09:00"));
+  const s3 = C.lireRTBATexte("ZONE R45A / 0800-1000:ACTIVE", DEP, DEP + DUR * 60000);
+  rtCas("Collage du seul texte E : lu, mais signalé sans dates", !!s3.zones.R45A && s3.sansDates);
+  const s4 = C.lireRTBATexte("RWY CLSD", DEP, DEP + DUR * 60000);
+  rtCas("Collage sans RTBA : refusé", s4.notams === 0);
+}
+console.log(`${ok}/${CAS.length + 3 + nbRt} cas corrects`);
 ko.forEach((k) => console.log("  ✗ " + k));
 process.exit(ko.length ? 1 : 0);

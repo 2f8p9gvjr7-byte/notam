@@ -3,7 +3,7 @@ var toastTimer = null; // déclaré en tête : toast() peut servir dès le déma
    IMPORTANT : à chaque modification de l'appli, augmenter APP_VERSION ici
    ET VERSION dans sw.js (mêmes valeurs). C'est ce changement qui déclenche
    la mise à jour automatique sur les téléphones. */
-const APP_VERSION = "4.9.45";
+const APP_VERSION = "4.9.49";
 
 const $ = (s) => document.querySelector(s);
 document.getElementById("version").textContent = "Version " + APP_VERSION;
@@ -402,19 +402,64 @@ function majCompteur() {
   });
 }
 
-/* RTBA actif pendant le vol, d'après le NOTAM SOFIA « ZONES AIRFORCE RTBA ACT » */
-function rtbaPendant(r, t1, t2) {
-  const tous = [...r.garder, ...Object.values(r.ecarter).flat()];
-  const z = {};
-  tous.forEach((n) => lireRTBA(n).forEach((c) => { if (c.b > t1 && c.a < t2) (z[c.zone] = z[c.zone] || []).push([c.a, c.b]); }));
+/* RTBA actif pendant le vol, d'après le NOTAM SOFIA « ZONES AIRFORCE RTBA ACT ».
+   4.9.46 — couche AZBA/RTBA sur la carte (Couches), sans capture d'écran : l'API de la carte
+   AZBA du SIA n'est pas publique (accès authentifié, réutilisation sur autorisation écrite),
+   on s'appuie donc sur le NOTAM officiel collé depuis SOFIA, tracés FFVP déjà embarqués. */
+function rtbaPendant(r, t1, t2) { return rtbaDuBriefing(r, t1, t2); }   // 4.9.49 : lit aussi r.rtbaNotams (codes.js)
+/* 4.9.48 — AZBA récupérée séparément du briefing de route : le couloir étroit (ex. 5 NM)
+   qui limite les NOTAM peut faire sortir le NOTAM RTBA (son cercle Q est régional).
+   On colle donc à part une requête SOFIA large (ou le NOTAM RTBA seul) ; l'appli n'en
+   garde que les créneaux RTBA, sans ajouter un seul NOTAM à la liste. */
+let azbaSepare = null;
+try { azbaSepare = JSON.parse(localStorage.getItem("cAzbaSepare") || "null"); } catch (e) {}
+let azbaSepareCache = { cle: "", res: null };
+function creneauxAzbaSepare(t1, t2) {
+  if (!azbaSepare || !azbaSepare.texte) return { zones: {}, notams: 0 };
+  const cle = azbaSepare.quand + "|" + t1 + "|" + t2;
+  if (azbaSepareCache.cle !== cle) azbaSepareCache = { cle, res: lireRTBATexte(azbaSepare.texte, t1, t2) };
+  return azbaSepareCache.res;
+}
+function rtbaTout(r, t1, t2) {
+  const z = rtbaPendant(r, t1, t2);
+  const sep = creneauxAzbaSepare(t1, t2).zones;
+  Object.entries(sep).forEach(([nom, plages]) => {
+    const l = (z[nom] = z[nom] || []);
+    plages.forEach((p) => { if (!l.some((q) => q[0] === p[0] && q[1] === p[1])) l.push(p); });
+    l.sort((a, b) => a[0] - b[0]);
+  });
   return z;
 }
+window.azbaSepare = {
+  info: () => azbaSepare,
+  creneaux: creneauxAzbaSepare,
+  ajouter: (texte) => {
+    const d = dernierTri, t1 = d ? d.t1 : Date.now(), t2 = d ? d.t2 : Date.now() + 36 * 3600000;
+    const res = lireRTBATexte(texte, t1, t2);
+    if (!res.notams) return null;
+    azbaSepare = { texte, quand: Date.now() };
+    azbaSepareCache = { cle: "", res: null };
+    try { localStorage.setItem("cAzbaSepare", JSON.stringify(azbaSepare)); } catch (e) {}
+    if (typeof trier === "function") trier();
+    return res;
+  },
+  effacer: () => {
+    azbaSepare = null; azbaSepareCache = { cle: "", res: null };
+    try { localStorage.removeItem("cAzbaSepare"); } catch (e) {}
+    if (typeof trier === "function") trier();
+  },
+};
 // 4.9.43 — quand aucune branche RTBA n'est active pendant le vol, on le dit (et on dit pourquoi)
 function htmlRTBAvide(r, t1, t2, entete) {
   const tous = [...r.garder, ...Object.values(r.ecarter).flat()];
-  const notams = tous.filter((n) => /RTBA/i.test((n.champs && n.champs.E) || ""));
+  const notams = (r.rtbaNotams && r.rtbaNotams.length ? r.rtbaNotams : tous.filter((n) => /RTBA/i.test((n.champs && n.champs.E) || "")));
   const fins = notams.map((n) => (n.fin && isFinite(n.fin) ? n.fin : n.debut)).filter((x) => x != null);
+  // 4.9.49 : le collage séparé ne compte que s'il couvre le créneau (sinon : ancien collage, pas une garantie)
+  const sep = azbaSepare ? creneauxAzbaSepare(t1, t2) : null;
+  if (sep && sep.couvert != null) fins.push(sep.couvert);
   const couvert = fins.length ? Math.max(...fins) : null;
+  if (sep && sep.sansDates && couvert == null)
+    return `<div class="rtba-ligne rtba-attente">${IC("alerte")} <b>RTBA : aucune branche active</b> dans le texte collé séparément le ${fDate(azbaSepare.quand)}, mais il n'a pas de dates : vérifiez qu'il est bien du jour du vol.</div>`;
   const prod = entete && entete.production ? entete.production : Date.now();
   const lendemainSoir = Date.UTC(new Date(prod).getUTCFullYear(), new Date(prod).getUTCMonth(), new Date(prod).getUTCDate() + 2);
   if ((couvert != null && t1 > couvert) || (couvert == null && t1 >= lendemainSoir)) {
@@ -423,7 +468,7 @@ function htmlRTBAvide(r, t1, t2, entete) {
       + (couvert != null ? `<br><small>Activations connues jusqu'au ${fDate(couvert)}.</small>` : "") + `</div>`;
   }
   if (couvert != null) return `<div class="rtba-ligne rtba-calme">${IC("coche")} RTBA : aucune branche active pendant votre vol.</div>`;
-  return `<div class="rtba-ligne rtba-calme">${IC("coche")} RTBA : aucune activation dans le briefing pour votre créneau.</div>`;
+  return `<div class="rtba-ligne rtba-attente">${IC("alerte")} <b>RTBA : aucun NOTAM RTBA dans ce briefing</b> (couloir étroit ?). Collez-le séparément dans <b>Carte → Couches → Coller le NOTAM RTBA séparé</b>, sans élargir votre couloir de NOTAM.</div>`;
 }
 function htmlRTBA(z) {
   const noms = Object.keys(z || {});
@@ -436,7 +481,7 @@ function htmlRTBA(z) {
   // des zones R (fichier FFVP) et votre route ; pour une branche dont le tracé est inconnu, on vérifie à la main.
   const plage = (n) => z[n].map(([a, b]) => `${fHeure(a)}→${fHeure(b)}`).join(", ");
   const nm = (x) => (x < 10 ? x.toFixed(1).replace(".", ",") : String(Math.round(x)));
-  const azba = `<a href="https://www.sia.aviation-civile.gouv.fr/azbaEx/?lang=fr" target="_blank" rel="noopener" class="rtba-btn">Ouvrir la carte AZBA</a>`;
+  const azba = `<a href="https://www.sia.aviation-civile.gouv.fr/schedules" target="_blank" rel="noopener" class="rtba-btn">Ouvrir la carte AZBA officielle</a>`;
   const v = typeof window.rtbaVerdict === "function" ? window.rtbaVerdict(noms) : null;
   if (v) {
     const coupe = noms.filter((n) => v[n].connu && v[n].coupe);
@@ -504,14 +549,17 @@ function trierInterne() {
   }
   trier.t1 = dep; trier.t2 = dep + dur * 60000;
   chargerChoix(texte);
+  // 4.9.48 — les NOTAM RTBA sortent de la liste et des marqueurs (cercle régional énorme) :
+  // ils alimentent la couche AZBA et le verdict ci-dessous, rien d'autre.
+  separerRTBA(r);
   r.garder.forEach((n) => { n.groupe = "garder"; });
   for (const [cle, arr] of Object.entries(r.ecarter)) arr.forEach((n) => { n.groupe = cle; });
   listeTriee = [];
   const ajouter = (n, raison) => { listeTriee.push(n); return htmlNotamCourt(n, listeTriee.length - 1, raison); };
-  const nbEcartes = r.total - r.garder.length;
+  const nbEcartes = r.total - r.garder.length - (r.rtbaNotams ? r.rtbaNotams.length : 0);
 
   let html = `<div class="bilan">
-    <div class="kpis"><div class="kpi lire"><b>${r.garder.length}</b><span>à lire</span></div><div class="kpi"><b>${nbEcartes}</b><span>écarté${nbEcartes > 1 ? "s" : ""}</span></div><div class="kpi"><b>${r.total}</b><span>au total</span></div></div>
+    <div class="kpis"><div class="kpi lire"><b>${r.garder.length}</b><span>à lire</span></div><div class="kpi"><b>${nbEcartes}</b><span>écarté${nbEcartes > 1 ? "s" : ""}</span></div><div class="kpi"><b>${r.total - (r.rtbaNotams ? r.rtbaNotams.length : 0)}</b><span>au total</span></div></div>
     ${entete && entete.production && Date.now() - entete.production > 12 * 3600000 ? `<div class="creneau vieux">${IC("alerte")}Briefing produit il y a ${Math.round((Date.now() - entete.production) / 3600000) >= 48 ? Math.floor((Date.now() - entete.production) / 86400000) + " jours" : Math.round((Date.now() - entete.production) / 3600000) + " h"} : refaites-le sur SOFIA avant de voler.</div>` : ""}
     <!--RTBA-->
     <details class="bilan-details"><summary>Détails</summary>
@@ -523,7 +571,7 @@ function trierInterne() {
     <div class="bilan-btns"><button id="btnLire" class="btn-lire">${IC("livre")}Lire</button>
     <button id="btnPdf" class="btn-pdf">${IC("pdf")}PDF</button></div>
   </div>`;
-  dernierTri = { r, t1: trier.t1, t2: trier.t2, alt, entete, rtba: rtbaPendant(r, trier.t1, trier.t2) };
+  dernierTri = { r, t1: trier.t1, t2: trier.t2, alt, entete, rtba: rtbaTout(r, trier.t1, trier.t2) };
   const lr = htmlRTBA(dernierTri.rtba) || htmlRTBAvide(r, trier.t1, trier.t2, entete);
   html = html.replace("<!--RTBA-->", lr ? '<div class="rtba-bloc">' + lr + "</div>" : "");
   chargerJsPDF();

@@ -1,0 +1,113 @@
+# Q-code — version 4.9.49 (15/12/2026)
+
+## Corrections de la 4.9.48 (AZBA)
+
+- **Bug corrigé (sécurité)** : quand le NOTAM RTBA était dans le briefing de route, la 4.9.48 le
+  retirait de la liste *avant* d'en lire les branches. Elle les perdait et affichait « aucune branche
+  active pendant votre vol ». Les branches sont maintenant lues dans le briefing ET dans le collage
+  séparé.
+- **Collage séparé ancien** : il ne vaut plus garantie s'il ne couvre pas le créneau du vol
+  (message « activations pas encore publiées » au lieu de « aucune branche active »). Un texte
+  collé sans dates est signalé « à vérifier ».
+- **Compteurs** : le NOTAM RTBA n'est plus compté dans « au total » (à lire + écartés = total).
+- **Moins de texte** : le paragraphe permanent sous la ligne RTBA est supprimé.
+- **Banc de tests** : 8 cas RTBA ajoutés, dont celui du bug. `node banc-notam.js` : 55/55.
+
+# Q-code — version 4.9.48 (15/12/2026)
+
+## AZBA indépendante du couloir de NOTAM
+
+Problème : avec un couloir étroit (ex. 5 NM) pour limiter les NOTAM, le
+NOTAM RTBA — dont le cercle Q est régional — peut sortir du briefing, alors
+qu'une branche active coupe la route. Et quand il y est, son cercle énorme
+surcharge la carte.
+
+- **Coller le NOTAM RTBA séparé** (Carte → Couches) : faites sur SOFIA une
+  requête large (FIR ou grand couloir) pour le jour du vol, copiez, collez.
+  L'appli n'en garde que les créneaux RTBA : **aucun NOTAM ne s'ajoute à
+  votre liste**, votre briefing de route en couloir étroit ne change pas.
+  Le seul NOTAM « ZONES AIRFORCE RTBA ACT » collé tel quel marche aussi.
+  Le collage est mémorisé sur l'appareil, daté, effaçable.
+- **AZBA : route seulement** (activé par défaut, réglable dans Couches) :
+  en couleur, seules les branches actives qui coupent votre route ou passent
+  à moins de 3 NM. Les autres branches actives restent en pâle orangé,
+  les inactives en pâle gris-bleu.
+- Les NOTAM RTBA ne figurent plus dans la liste des NOTAM ni en marqueurs
+  sur la carte : ils alimentent uniquement la couche AZBA et le verdict.
+- Si aucun NOTAM RTBA n'est dans le briefing, l'appli le dit franchement
+  et indique le collage séparé, au lieu d'un rassurant « aucune activation ».
+- Vérifications : `node banc-notam.js` 47/47, syntaxe JS, lecture du collage
+  séparé testée (briefing complet, NOTAM seul, texte sans RTBA).
+
+# Q-code — version 4.9.47 (15/12/2026)
+
+## Réseau RTBA complet en pâle
+
+- La couche **AZBA / RTBA** dessine maintenant **tout le réseau** : les
+  branches inactives pendant votre créneau en gris-bleu pâle pointillé, les
+  branches actives en couleur par-dessus (rouge = plancher au sol, bleu =
+  plancher au-dessus du sol), sur les cartes numériques comme sur une capture
+  calée et l'image partagée. Le réseau s'affiche même sans briefing collé.
+- Liste des 65 branches : tableau SIA « Changement du Réseau Très Basse
+  Altitude » du 20/04/2023. Les tracés FFVP embarqués couvrent 63 branches ;
+  **R145B et R191B n'ont pas de tracé embarqué** et ne sont donc pas
+  dessinées (si l'une d'elles est active pendant votre vol, l'appli le signale
+  comme branche au tracé inconnu, à vérifier sur la carte AZBA officielle).
+- Touchez une branche pâle : nom, plancher/plafond, et le rappel qu'hors
+  créneaux d'activité des appareils peuvent voler en basse altitude dans le
+  réseau.
+- Vérifications : `node banc-notam.js` 47/47, syntaxe JS, comptage des
+  branches et des tracés (65 / 63).
+
+# Q-code — version 4.9.46 (15/12/2026)
+
+## AZBA / RTBA en carte, sans capture d'écran
+
+- Nouvelle couche **AZBA / RTBA** dans le panneau **Couches** de l'onglet Carte
+  (affichée par défaut, choix mémorisé sur l'appareil), indépendante de la
+  couche NOTAM.
+- Les branches RTBA **actives pendant votre créneau de vol** sont dessinées sur
+  les cartes numériques (OFM, Bossy, 250k) et aussi sur une capture calée
+  (y compris dans l'image partagée), avec leur nom sur la carte.
+  **Rouge = plancher au sol, bleu = plancher au-dessus du sol**, comme la
+  légende du SIA. Touchez une branche : horaires en heure de Paris **et** en
+  UTC, plancher/plafond.
+- Le verdict par rapport à votre route (coupe / tout près / loin, branche au
+  tracé inconnu) reste affiché dans Briefing et au-dessus de la carte, avec la
+  **source et la date de production du briefing SOFIA**. Sans briefing collé,
+  ou si aucune branche n'est active / pas encore publiée pour le créneau,
+  l'appli le dit au-dessus de la carte au lieu de ne rien montrer.
+- Les liens AZBA pointent vers la page officielle du SIA
+  (sia.aviation-civile.gouv.fr/schedules).
+
+## Pourquoi pas un accès direct aux données AZBA du SIA ?
+
+Vérifié le 15/12/2026 : la carte AZBA du SIA repose sur une API
+**authentifiée et non documentée publiquement** (réponse 401 sans jeton), et
+les mentions légales du SIA interdisent la réutilisation de ses contenus sans
+autorisation écrite préalable de la DGAC/SIA. L'appli n'embarque donc ni jeton
+ni contournement : la couche est alimentée par le **NOTAM officiel
+« ZONES AIRFORCE RTBA ACT »** déjà présent dans le briefing SOFIA que vous
+collez, croisé avec les tracés de zones FFVP déjà embarqués (édition du
+02/11/2026, simplifiés). Conséquences à connaître :
+
+- il faut coller un briefing SOFIA couvrant le créneau du vol (la veille au
+  soir ou le matin même, comme d'habitude) ;
+- si ce NOTAM n'est pas dans votre briefing, la couche est vide : refaites le
+  briefing ou contrôlez sur la carte AZBA officielle ;
+- l'information AZBA prévisionnelle ne remplace ni les NOTAM, ni les SUP AIP,
+  ni l'AIP (rappel du SIA), et hors créneaux d'activité des appareils peuvent
+  voler en basse altitude dans le réseau.
+
+La capture d'écran AZBA reste possible en secours (Cartes image), mais n'est
+plus nécessaire au quotidien.
+
+## Vérifications faites
+
+- `node banc-notam.js` : 47/47 cas corrects.
+- Syntaxe de tous les fichiers JS vérifiée.
+- Lecture du NOTAM RTBA testée sur un exemple du 15/12/2026
+  (R45S2, R46A : créneaux UTC correctement extraits, tracés présents).
+- Aucune donnée nouvelle envoyée sur un serveur : tout reste sur l'appareil,
+  comme avant. Remplacez les fichiers à la même adresse ; le numéro de
+  version en bas doit afficher 4.9.46 après mise à jour.

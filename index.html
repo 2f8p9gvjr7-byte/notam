@@ -48,7 +48,7 @@
     <h1>NOTAM</h1>
     <div class="entete-droite">
       <a class="lien-haut" href="https://sofia-briefing.aviation-civile.gouv.fr/" target="_blank" rel="noopener"><svg class="ico"><use href="#i-globe"/></svg>SOFIA</a>
-      <a class="lien-haut" href="https://www.sia.aviation-civile.gouv.fr/azbaEx/?lang=fr" target="_blank" rel="noopener"><svg class="ico"><use href="#i-carte"/></svg>AZBA</a>
+      <a class="lien-haut" href="https://www.sia.aviation-civile.gouv.fr/schedules" target="_blank" rel="noopener"><svg class="ico"><use href="#i-carte"/></svg>AZBA</a>
       <button id="btnAide" class="lien-haut aide-btn" aria-label="Mode d'emploi"><svg class="ico"><use href="#i-aide"/></svg></button>
       <div id="statut" class="statut" title="État de la connexion">●</div>
     </div>
@@ -134,6 +134,16 @@
         <button id="fond250">250k</button>
       </div>
       <div id="rtbaCarte" hidden></div>
+      <div id="azbaImport" class="azba-import" hidden>
+        <b>Coller le NOTAM RTBA séparé</b>
+        <p>Gardez votre briefing de route en couloir étroit. Sur SOFIA, faites une requête large (FIR ou grand couloir) pour le jour du vol, copiez la page, collez-la ici : l'appli n'en garde que les créneaux RTBA, <b>aucun NOTAM ne s'ajoute à votre liste</b>. Vous pouvez aussi coller le seul NOTAM « ZONES AIRFORCE RTBA ACT ».</p>
+        <textarea id="azbaTexte" rows="6" spellcheck="false" placeholder="Collez ici la copie SOFIA ou le NOTAM RTBA…"></textarea>
+        <div class="zone-actions">
+          <button id="azbaColler">📋 Coller</button>
+          <button id="azbaValider" class="principal">✓ Récupérer l'AZBA</button>
+          <button id="azbaAnnuler">Annuler</button>
+        </div>
+      </div>
       <div id="ofmBloc">
         <div class="capture-barre sous-barre" id="sousNum">
           <div class="seg"><button data-fondnum="ofm">OFM</button><button data-fondnum="bossy">Bossy</button><button data-fondnum="c250">250k</button></div>
@@ -254,7 +264,7 @@
           <li>Ajustez la <b>durée réelle</b> du vol (SOFIA met souvent 12 h).</li>
           <li>Lisez <b>« À lire »</b> : le plus important est en haut (zones R, avertissements W, GNSS, obstacles).</li>
           <li><b>Carte</b> : vérifiez votre trait de nav au milieu des repères.</li>
-          <li><b>🗺 AZBA</b> : vérifiez le RTBA à votre heure de passage.</li>
+          <li><b>🗺 AZBA</b> : les branches RTBA actives pendant votre vol sont dessinées sur la carte (couche <b>AZBA / RTBA</b> dans Couches), d'après le NOTAM SOFIA collé — plus besoin de capture d'écran. Rouge = plancher au sol, bleu = plancher au-dessus du sol, et le reste du réseau RTBA est dessiné en pâle ; touchez une branche pour ses horaires. Si votre couloir de NOTAM est étroit (ex. 5 NM), le NOTAM RTBA peut manquer dans le briefing : récupérez-le séparément par <b>Carte → Couches → Coller le NOTAM RTBA séparé</b> (requête SOFIA large), sans élargir votre couloir. En cas de doute, contrôlez sur la carte AZBA officielle (lien AZBA en haut).</li>
         </ol>
       </details>
 
@@ -293,8 +303,9 @@
         <p>🎯 centrer · 👁/🚫 afficher/masquer · ✎ modifier · 🗑 supprimer. Touchez l'intérieur d'une zone (hors numéros) pour sa fiche.</p>
       </details>
 
-      <details><summary>5. Cartes image (AZBA / autre carte)</summary>
+      <details><summary>5. Cartes image (autre carte / secours)</summary>
         <ol>
+          <li>Pour l'AZBA, la capture n'est plus nécessaire : collez le briefing SOFIA, les branches actives se dessinent sur les cartes numériques (et sur une capture calée). Gardez la capture en secours, par exemple si le NOTAM RTBA n'est pas dans votre briefing.</li>
           <li>Capture d'écran de la carte (nord en haut). Pour l'AZBA : réglez d'abord 📅 sur l'heure du vol.</li>
           <li><b>Cartes image</b>, choisissez <b>Capture AZBA</b> ou <b>Autre carte</b> (VAC, carte Bossy si vous n'avez pas le .kmz, carte d'une autre région…), puis <b>Image</b>.</li>
           <li>Calage en 2 points, <b>éloignés et en diagonale</b> :
@@ -317,7 +328,7 @@
       <details><summary>7. Bon à savoir</summary>
         <ul>
           <li>NOTAM et AZBA sont en <b>UTC</b> ; l'appli affiche l'heure de Paris (UTC +2 l'été, +1 l'hiver).</li>
-          <li>Le <b>RTBA</b> du jour figure aussi dans un NOTAM SOFIA (« ZONES AIRFORCE RTBA ACT ») : l'appli en tire une ligne rouge « RTBA actif pendant votre vol » avec les branches et les horaires. Le tracé des branches est sur la Bossy / OFM ; vérifiez si votre trait les coupe.</li>
+          <li>Le <b>RTBA</b> du jour figure aussi dans un NOTAM SOFIA (« ZONES AIRFORCE RTBA ACT ») : l'appli en tire la couche <b>AZBA / RTBA</b> de la carte (réseau complet en pâle ; en couleur, par défaut, seules les branches actives qui coupent votre route ou passent à moins de 3 NM — les autres actives restent en pâle orangé, réglable dans Couches ; horaires au toucher, verdict par rapport à votre route ; 63 des 65 branches ont un tracé embarqué, R145B et R191B n'en ont pas). Les NOTAM RTBA ne figurent plus dans la liste des NOTAM ni en marqueurs sur la carte : ils alimentent uniquement cette couche. Et si votre couloir étroit les a fait sortir du briefing, collez-les séparément (Couches → « Coller le NOTAM RTBA séparé ») : l'appli n'en garde que les créneaux et une ligne « RTBA actif pendant votre vol » dans Briefing. La carte AZBA du SIA n'offre pas d'accès public réutilisable : c'est donc le NOTAM officiel collé qui alimente la couche, avec les tracés FFVP embarqués (simplifiés, la carte AZBA officielle fait foi). Si votre briefing ne contient pas ce NOTAM, refaites-le ou contrôlez sur le site du SIA.</li>
           <li><b>TT</b> = déclencheur de SUP AIP, pas une activation.</li>
           <li>Vos données (briefing, zones, captures) restent <b>sur ce téléphone</b>.</li>
           <li>L'appli se met à jour toute seule : le numéro de version est affiché en bas.</li>

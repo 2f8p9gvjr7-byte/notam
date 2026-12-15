@@ -1080,4 +1080,50 @@ function lireRTBA(n) {
   return res;
 }
 
-if (typeof module !== "undefined") module.exports = { lireRTBA, decoder, rechercher, chercherLexique, estNotamComplet, lireChamps, evaluerNotam, lireLimite, soleil, trierBriefing, decouperBriefing, plagesEntre, lireEntetePIB, SUJETS, ETATS, FAMILLES, LEXIQUE };
+/* Texte collé séparément pour l'AZBA (requête SOFIA large, FIR, ou NOTAM RTBA seul) :
+   on n'en garde que les créneaux RTBA qui recouvrent [t1, t2], tout le reste est ignoré,
+   pour ne pas surcharger la liste des NOTAM du briefing de route (couloir étroit). */
+function lireRTBATexte(texte, t1, t2) {
+  const z = {};
+  const ajouter = (c) => { if (c.b > t1 && c.a < t2) (z[c.zone] = z[c.zone] || []).push([c.a, c.b]); };
+  const blocs = decouperBriefing(texte || "");
+  let vus = 0, couvert = null, sansDates = false;
+  blocs.forEach((bloc) => {
+    let n = null;
+    try { n = lireChamps(bloc); } catch (e) {}
+    if (!n || !/RTBA/i.test((n.champs && n.champs.E) || "")) return;
+    vus++;
+    const f = n.fin != null && isFinite(n.fin) ? n.fin : n.debut;
+    if (f != null) couvert = couvert == null ? f : Math.max(couvert, f);
+    lireRTBA(n).forEach(ajouter);
+  });
+  if (!vus && /ZONE\s+R/i.test(texte || "")) {
+    // Texte E) seul, sans dates : on le rattache aux jours du créneau de vol (date à vérifier par le pilote)
+    lireRTBA({ debut: t1 - 86400000, fin: t2 + 86400000, champs: { E: "RTBA " + texte } }).forEach(ajouter);
+    vus = 1; sansDates = true;
+  }
+  Object.values(z).forEach((plages) => {
+    plages.sort((a, b) => a[0] - b[0]);
+    for (let i = plages.length - 1; i > 0; i--) if (plages[i][0] === plages[i - 1][0] && plages[i][1] === plages[i - 1][1]) plages.splice(i, 1);
+  });
+  return { zones: z, notams: vus, couvert, sansDates };
+}
+
+/* 4.9.49 — Les NOTAM RTBA sortent de la liste (cercle régional énorme) mais on garde leurs créneaux.
+   separerRTBA met les NOTAM RTBA à part dans r.rtbaNotams ; rtbaDuBriefing lit les branches actives
+   sur [t1, t2] dans TOUS les NOTAM, y compris ceux mis à part (bug de la 4.9.48 : ils étaient perdus). */
+const estRTBA = (n) => /ZONES AIRFORCE RTBA ACT/i.test((n && n.champs && n.champs.E) || "");
+function separerRTBA(r) {
+  r.rtbaNotams = [...(r.rtbaNotams || []), ...r.garder, ...Object.values(r.ecarter).flat()].filter(estRTBA);
+  r.garder = r.garder.filter((n) => !estRTBA(n));
+  for (const cle of Object.keys(r.ecarter)) r.ecarter[cle] = r.ecarter[cle].filter((n) => !estRTBA(n));
+  return r;
+}
+function rtbaDuBriefing(r, t1, t2) {
+  const tous = [...r.garder, ...Object.values(r.ecarter).flat(), ...(r.rtbaNotams || [])];
+  const z = {};
+  tous.forEach((n) => lireRTBA(n).forEach((c) => { if (c.b > t1 && c.a < t2) { const l = (z[c.zone] = z[c.zone] || []); if (!l.some((q) => q[0] === c.a && q[1] === c.b)) l.push([c.a, c.b]); } }));
+  return z;
+}
+
+if (typeof module !== "undefined") module.exports = { lireRTBA, lireRTBATexte, separerRTBA, rtbaDuBriefing, estRTBA, decoder, rechercher, chercherLexique, estNotamComplet, lireChamps, evaluerNotam, lireLimite, soleil, trierBriefing, decouperBriefing, plagesEntre, lireEntetePIB, SUJETS, ETATS, FAMILLES, LEXIQUE };

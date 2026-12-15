@@ -636,6 +636,12 @@ h2.section { text-transform: none !important; letter-spacing: 0 !important; }
 /* textes orange plus foncés sur fond clair (les boutons gardent l'orange vif) */
 .notam .quand, .lect .quand, .groupe h2, details.groupe summary, .details h3, .liste-titre, .statut.horsligne { color: #b86e00; }
 h1 { color: #e08e0b; }
+/* 4.9.48 — collage séparé du NOTAM RTBA */
+.azba-import { margin: 8px 0; padding: 12px; border: 1px solid var(--bord, #d7dee8); border-radius: 12px; background: var(--carte, #fff); }
+.azba-import p { margin: 6px 0 8px; font-size: 13.5px; line-height: 1.45; }
+.azba-import textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; padding: 8px; border: 1px solid var(--bord, #d7dee8); border-radius: 8px; }
+/* 4.9.46 — couche AZBA/RTBA : ligne de source sous le verdict RTBA */
+.rtba-source { font-size: 12.5px; line-height: 1.45; color: var(--doux, #5b6b7f); margin: 2px 2px 6px; }
 /* 4.9.45 — contraste renforcé (lisible sans lunettes, en plein soleil) */
 :root { --doux: #47536b; --texte: #111a2b; }
 .kpi b { font-size: 34px !important; font-weight: 800; color: var(--texte); }
