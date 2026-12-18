@@ -1,3 +1,9 @@
+# Q-code — version 4.9.54 (18/12/2026)
+
+- Coupe verticale : numéros regroupés quand les blocs se superposent (« 4·5·6·7 »), étiquette du
+  plafond à gauche (zone dégagée), et un bloc touché ouvre le détail (NOTAM sur la carte, ou
+  plancher → plafond pour une zone ou une branche RTBA).
+
 # Q-code — version 4.9.53 (18/12/2026)
 
 - **Coupe verticale** sous la carte : la route vue de côté (distance en NM, altitude en ft) avec les

@@ -1809,16 +1809,30 @@
     let svg = `<svg viewBox="0 0 ${W} ${H}" class="profil-svg" role="img" aria-label="Coupe verticale de la route">`;
     for (let f = 0; f <= yMax; f += yMax > 8000 ? 2000 : 1000) svg += `<line x1="${g}" x2="${W - d}" y1="${Y(f)}" y2="${Y(f)}" class="pf-grille"/><text x="${g - 3}" y="${Y(f) + 3}" class="pf-ax" text-anchor="end">${f ? f / 1000 + "k" : "0"}</text>`;
     blocs.sort((a, b) => (b.lim.h.v - b.lim.b.v) - (a.lim.h.v - a.lim.b.v));
-    blocs.forEach((bl) => {
+    blocs.forEach((bl, k) => {
       const x1 = X(bl.iv[0]), x2 = Math.max(X(bl.iv[1]), x1 + 3), y1 = Y(bl.lim.h.v), y2 = Y(bl.lim.b.v);
-      const coupe = bl.lim.h.v >= 99999;
-      svg += `<rect x="${x1}" y="${y1}" width="${x2 - x1}" height="${Math.max(y2 - y1, 2)}" fill="${bl.c}" fill-opacity="${bl.type === "rtba" ? 0.4 : 0.22}" stroke="${bl.c}" stroke-width="1.2"${bl.lim.b.sol && bl.lim.b.v > 0 ? ' stroke-dasharray="4 2"' : ""}/>`;
-      if (coupe) svg += `<text x="${(x1 + x2) / 2}" y="${y1 + 9}" class="pf-ax" text-anchor="middle">▲</text>`;
-      const lx = Math.min(Math.max((x1 + x2) / 2, g + 24), W - d - 24), ly = Math.max(y1 + 11, Math.min(y2 - 4, Y(altVol) - 4));
-      svg += `<text x="${lx}" y="${ly}" class="pf-nom" fill="${bl.c}" text-anchor="middle">${esc(bl.nom.length > 12 ? bl.nom.slice(0, 11) + "…" : bl.nom)}</text>`;
+      bl.x1 = x1; bl.x2 = x2; bl.y1 = y1; bl.y2 = y2;
+      svg += `<rect data-pf="${k}" x="${x1}" y="${y1}" width="${x2 - x1}" height="${Math.max(y2 - y1, 2)}" fill="${bl.c}" fill-opacity="${bl.type === "rtba" ? 0.4 : 0.22}" stroke="${bl.c}" stroke-width="1.2"${bl.lim.b.sol && bl.lim.b.v > 0 ? ' stroke-dasharray="4 2"' : ""}/>`;
+      if (bl.lim.h.v >= 99999) svg += `<text x="${(x1 + x2) / 2}" y="${y1 + 9}" class="pf-ax" text-anchor="middle">▲</text>`;
     });
-    // plafond du vol
-    svg += `<line x1="${g}" x2="${W - d}" y1="${Y(altVol)}" y2="${Y(altVol)}" class="pf-vol"/><text x="${W - d - 2}" y="${Y(altVol) - 3}" class="pf-vol-t" text-anchor="end">plafond du vol ${altVol.toLocaleString("fr-FR")} ft</text>`;
+    // 4.9.54 — étiquettes regroupées quand les blocs se superposent (« 6·11·13 »)
+    const groupes = [];
+    [...blocs].sort((a, b) => a.x1 - b.x1).forEach((bl) => {
+      const g0 = groupes.find((gr) => bl.x1 < gr.x2 - 2 && bl.x2 > gr.x1 + 2);
+      if (g0) { if (!g0.noms.includes(bl.nom)) g0.noms.push(bl.nom); g0.x1 = Math.min(g0.x1, bl.x1); g0.x2 = Math.max(g0.x2, bl.x2); g0.y1 = Math.min(g0.y1, bl.y1); g0.y2 = Math.max(g0.y2, bl.y2); }
+      else groupes.push({ noms: [bl.nom], c: bl.c, x1: bl.x1, x2: bl.x2, y1: bl.y1, y2: bl.y2 });
+    });
+    const yVol = Y(altVol);
+    groupes.forEach((gr) => {
+      let txt = gr.noms.join("·"); if (txt.length > 18) txt = gr.noms.slice(0, 4).join("·") + (gr.noms.length > 4 ? "…" : "");
+      const lx = Math.min(Math.max((gr.x1 + gr.x2) / 2, g + 24), W - d - 24);
+      let ly = gr.y1 + 12;                                   // en haut du groupe…
+      if (Math.abs(ly - yVol) < 10) ly = yVol + 13;          // …sans écrire sur la ligne du plafond
+      ly = Math.min(ly, gr.y2 - 3);
+      svg += `<text x="${lx}" y="${ly}" class="pf-nom" fill="${gr.c}" text-anchor="middle">${esc(txt)}</text>`;
+    });
+    // plafond du vol : étiquette à gauche, au départ (zone dégagée)
+    svg += `<line x1="${g}" x2="${W - d}" y1="${yVol}" y2="${yVol}" class="pf-vol"/><text x="${g + 3}" y="${yVol - 3}" class="pf-vol-t" text-anchor="start">plafond ${altVol.toLocaleString("fr-FR")} ft</text>`;
     // sol et points de la route
     svg += `<line x1="${g}" x2="${W - d}" y1="${Y(0)}" y2="${Y(0)}" class="pf-sol"/>`;
     let cum = 0;
@@ -1830,7 +1844,14 @@
     svg += `<text x="${W - d}" y="${hh - 4}" class="pf-ax" text-anchor="end">${Math.round(total)} NM</text></svg>`;
     const traverse = blocs.filter((bl) => bl.lim.b.v <= altVol && !(bl.lim.b.sol && bl.lim.b.v > 0 && bl.lim.b.v > altVol));
     boite.hidden = false;
-    boite.innerHTML = `<div class="profil-titre">Coupe verticale${blocs.length ? ` · <b>${traverse.length}</b> sous votre plafond` : " · rien sur la route"}</div>${svg}<div class="profil-note">Hauteurs « sol » (ASFC) en pointillé, relief non représenté.</div>`;
+    boite.onclick = (e) => {
+      const r = e.target.closest("[data-pf]"); if (!r) return;
+      const bl = blocs[+r.dataset.pf]; if (!bl) return;
+      const lim = (x) => (x.v >= 99999 ? "illimité" : x.v === 0 && x.sol ? "sol" : x.v.toLocaleString("fr-FR") + " ft" + (x.sol ? " sol" : ""));
+      if (bl.type === "notam") montrer(+bl.nom);
+      else toast(`${bl.type === "rtba" ? "RTBA " : ""}${bl.nom} : ${lim(bl.lim.b)} → ${lim(bl.lim.h)}`, 4000);
+    };
+    boite.innerHTML = `<div class="profil-titre">Coupe verticale${blocs.length ? ` · <b>${traverse.length}</b> sous votre plafond` : " · rien sur la route"}</div>${svg}<div class="profil-note">Touchez un bloc pour le détail · hauteurs « sol » en pointillé, relief non représenté.</div>`;
   }
   const total0 = (pts) => pts.slice(1).reduce((s0, p, k) => s0 + distCap(pts[k], p).nm, 0);
   function dessinerOFM() {

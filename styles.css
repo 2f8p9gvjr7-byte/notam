@@ -684,3 +684,5 @@ header .lien-haut { padding: 6px 8px; }
 .pf-vol { stroke: #1b2536; stroke-width: 1.4; stroke-dasharray: 6 3; }
 .pf-vol-t { font: 600 9px system-ui, sans-serif; fill: #1b2536; }
 .pf-nom { font: 700 9.5px system-ui, sans-serif; paint-order: stroke; stroke: #fff; stroke-width: 2.5px; }
+.profil-svg rect[data-pf] { cursor: pointer; }
+.pf-vol-t { paint-order: stroke; stroke: #fff; stroke-width: 3px; }
