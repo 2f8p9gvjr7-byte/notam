@@ -1,3 +1,10 @@
+# Q-code — version 4.9.53 (18/12/2026)
+
+- **Coupe verticale** sous la carte : la route vue de côté (distance en NM, altitude en ft) avec les
+  NOTAM cochés, Mes zones et les branches RTBA actives traversés (plancher → plafond, couleurs de la
+  carte) et le plafond du vol. Titre : nombre d'espaces sous votre plafond. Planchers « sol »
+  (ASFC) en pointillé ; relief non représenté.
+
 # Q-code — version 4.9.52 (15/12/2026)
 
 - Carte : les noms de branches RTBA qui se superposent sont regroupés en une seule étiquette

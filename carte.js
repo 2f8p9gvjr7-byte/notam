@@ -1724,6 +1724,115 @@
       ${it.forme && it.forme.type === "cercle" ? '<small class="ofm-approx">Cercle indicatif (centre et rayon de la ligne Q), pas la forme réelle de la zone.</small>' : ""}</div>`;
   }
 
+
+  /* ---------- 4.9.53 — Coupe verticale de la route ----------
+     Sous la carte : la route vue de côté (distance en NM, altitude en ft), avec les NOTAM cochés,
+     Mes zones et les branches RTBA actives traversés, leur plancher et leur plafond, et le plafond
+     du vol. Les hauteurs « sol » (ASFC/AGL) sont tracées au-dessus d'un sol à 0 ft : relief non représenté. */
+  function altPied(t) {
+    const s = String(t || "").toUpperCase().replace(/\s+/g, " ").trim();
+    if (!s) return null;
+    if (/^(SFC|GND|SOL)\b/.test(s)) return { v: 0, sol: true };
+    if (/UNL/.test(s)) return { v: 99999 };
+    let m = s.match(/FL\s*(\d{2,3})/); if (m) return { v: +m[1] * 100 };
+    m = s.match(/(\d{3,5})\s*(?:FT|')?\s*(ASFC|AGL|SOL)?/); if (m) return { v: +m[1], sol: !!m[2] };
+    return null;
+  }
+  function limitesNotam(n) {
+    const c = n.champs || {};
+    let b = altPied(c.F), h = altPied(c.G);
+    const q = (c.Q || "").split("/");
+    if (!b && q[5] && /^\d{3}$/.test(q[5].trim())) b = { v: +q[5] * 100 };
+    if (!h && q[6] && /^\d{3}$/.test(q[6].trim())) h = { v: +q[6] * 100 };
+    return { b: b || { v: 0, sol: true }, h: h || { v: 99999 } };
+  }
+  function dansPoly(p, poly) {
+    let dedans = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const a = poly[i], b = poly[j];
+      const ay = a.lat != null ? a.lat : a[0], ax = a.lon != null ? a.lon : a[1], by = b.lat != null ? b.lat : b[0], bx = b.lon != null ? b.lon : b[1];
+      if ((ay > p.lat) !== (by > p.lat) && p.lon < ((bx - ax) * (p.lat - ay)) / (by - ay) + ax) dedans = !dedans;
+    }
+    return dedans;
+  }
+  function echantillonsRoute(pts, pas) {
+    const res = []; let d0 = 0;
+    for (let k = 0; k < pts.length - 1; k++) {
+      const a = pts[k], b = pts[k + 1], L0 = distCap(a, b).nm, n = Math.max(1, Math.ceil(L0 / pas));
+      for (let i = 0; i < n; i++) { const t = i / n; res.push({ lat: a.lat + (b.lat - a.lat) * t, lon: a.lon + (b.lon - a.lon) * t, d: d0 + L0 * t }); }
+      d0 += L0;
+    }
+    const z = pts[pts.length - 1]; res.push({ lat: z.lat, lon: z.lon, d: d0 });
+    return { ech: res, total: d0 };
+  }
+  function intervalles(ech, dedans) {
+    const res = []; let deb = null;
+    ech.forEach((p, i) => { const x = dedans(p); if (x && deb == null) deb = p.d; if ((!x || i === ech.length - 1) && deb != null) { res.push([deb, x ? p.d : ech[i - 1].d]); deb = null; } });
+    return res.filter((r) => r[1] - r[0] >= 0 || r[0] === r[1]);
+  }
+  function dessinerProfil() {
+    const boite = document.getElementById("profilVol");
+    if (!boite) return;
+    let pts = [];
+    try { pts = routePoints().pts; } catch (e) {}
+    if (pts.length < 2) { boite.hidden = true; return; }
+    const { ech, total } = echantillonsRoute(pts, Math.max(0.25, total0(pts) / 300));
+    const blocs = [];
+    // NOTAM cochés (cercles et polygones)
+    if (!masquerNotam) items.forEach((it) => {
+      const f = it.forme; if (!f) return;
+      let test = null;
+      if (f.type === "cercle") test = (p) => distCap(p, f.geo[0]).nm <= f.r;
+      else if (f.type === "poly") test = (p) => dansPoly(p, f.geo);
+      else return;
+      const lim = limitesNotam(it.n);
+      intervalles(ech, test).forEach((iv) => blocs.push({ iv, lim, c: it.couleur, nom: String(it.num), type: "notam" }));
+    });
+    // Mes zones
+    zones.filter(zoneAffichee).forEach((z, k) => {
+      const g = geoZone(z); if (!g.pts || g.pts.length < 3) return;
+      const lim = { b: altPied(z.bas) || { v: 0, sol: true }, h: altPied(z.haut) || { v: 99999 } };
+      const c = z.couleur || COULEURS_ZONE[k % COULEURS_ZONE.length];
+      intervalles(ech, (p) => dansPoly(p, g.pts)).forEach((iv) => blocs.push({ iv, lim, c, nom: z.nom || "Zone", type: "zone" }));
+    });
+    // RTBA actifs
+    if (!masquerAzba) rtbaActives().forEach(([nom]) => {
+      const polys = polysZone(nom); if (!polys) return;
+      const z = ZONES_R[nom], lim = { b: altPied(z.bas) || { v: 0, sol: true }, h: altPied(z.haut) || { v: 99999 } };
+      polys.forEach((poly) => intervalles(ech, (p) => dansPoly(p, poly)).forEach((iv) => blocs.push({ iv, lim, c: couleurRTBA(z), nom, type: "rtba" })));
+    });
+    const altVol = typeof dernierTri !== "undefined" && dernierTri && dernierTri.alt ? dernierTri.alt : (+(document.getElementById("tAlt") || {}).value || 4500);
+    const yMax = Math.max(4000, Math.ceil((altVol * 1.45) / 1000) * 1000);
+    const W = 360, H = 170, g = 30, d = 6, hh = 16, bas = 22;
+    const X = (nm) => g + ((W - g - d) * nm) / Math.max(total, 0.1);
+    const Y = (ft) => hh + (H - hh - bas) * (1 - Math.min(ft, yMax) / yMax);
+    let svg = `<svg viewBox="0 0 ${W} ${H}" class="profil-svg" role="img" aria-label="Coupe verticale de la route">`;
+    for (let f = 0; f <= yMax; f += yMax > 8000 ? 2000 : 1000) svg += `<line x1="${g}" x2="${W - d}" y1="${Y(f)}" y2="${Y(f)}" class="pf-grille"/><text x="${g - 3}" y="${Y(f) + 3}" class="pf-ax" text-anchor="end">${f ? f / 1000 + "k" : "0"}</text>`;
+    blocs.sort((a, b) => (b.lim.h.v - b.lim.b.v) - (a.lim.h.v - a.lim.b.v));
+    blocs.forEach((bl) => {
+      const x1 = X(bl.iv[0]), x2 = Math.max(X(bl.iv[1]), x1 + 3), y1 = Y(bl.lim.h.v), y2 = Y(bl.lim.b.v);
+      const coupe = bl.lim.h.v >= 99999;
+      svg += `<rect x="${x1}" y="${y1}" width="${x2 - x1}" height="${Math.max(y2 - y1, 2)}" fill="${bl.c}" fill-opacity="${bl.type === "rtba" ? 0.4 : 0.22}" stroke="${bl.c}" stroke-width="1.2"${bl.lim.b.sol && bl.lim.b.v > 0 ? ' stroke-dasharray="4 2"' : ""}/>`;
+      if (coupe) svg += `<text x="${(x1 + x2) / 2}" y="${y1 + 9}" class="pf-ax" text-anchor="middle">▲</text>`;
+      const lx = Math.min(Math.max((x1 + x2) / 2, g + 24), W - d - 24), ly = Math.max(y1 + 11, Math.min(y2 - 4, Y(altVol) - 4));
+      svg += `<text x="${lx}" y="${ly}" class="pf-nom" fill="${bl.c}" text-anchor="middle">${esc(bl.nom.length > 12 ? bl.nom.slice(0, 11) + "…" : bl.nom)}</text>`;
+    });
+    // plafond du vol
+    svg += `<line x1="${g}" x2="${W - d}" y1="${Y(altVol)}" y2="${Y(altVol)}" class="pf-vol"/><text x="${W - d - 2}" y="${Y(altVol) - 3}" class="pf-vol-t" text-anchor="end">plafond du vol ${altVol.toLocaleString("fr-FR")} ft</text>`;
+    // sol et points de la route
+    svg += `<line x1="${g}" x2="${W - d}" y1="${Y(0)}" y2="${Y(0)}" class="pf-sol"/>`;
+    let cum = 0;
+    pts.forEach((p, k) => {
+      if (k) cum += distCap(pts[k - 1], p).nm;
+      const x = X(cum);
+      svg += `<line x1="${x}" x2="${x}" y1="${hh}" y2="${Y(0)}" class="pf-pt"/><text x="${Math.min(Math.max(x, g + 12), W - d - 12)}" y="${H - 6}" class="pf-ptn" text-anchor="middle">${esc(p.nom || routeJetons()[p.jeton] || "")}</text>`;
+    });
+    svg += `<text x="${W - d}" y="${hh - 4}" class="pf-ax" text-anchor="end">${Math.round(total)} NM</text></svg>`;
+    const traverse = blocs.filter((bl) => bl.lim.b.v <= altVol && !(bl.lim.b.sol && bl.lim.b.v > 0 && bl.lim.b.v > altVol));
+    boite.hidden = false;
+    boite.innerHTML = `<div class="profil-titre">Coupe verticale${blocs.length ? ` · <b>${traverse.length}</b> sous votre plafond` : " · rien sur la route"}</div>${svg}<div class="profil-note">Hauteurs « sol » (ASFC) en pointillé, relief non représenté.</div>`;
+  }
+  const total0 = (pts) => pts.slice(1).reduce((s0, p, k) => s0 + distCap(pts[k], p).nm, 0);
   function dessinerOFM() {
     initOFM();
     if (!ofm) return;
@@ -1773,6 +1882,7 @@
     });
     if (!dejaCadre && bornes.length && !editionRoute) { ofm.fitBounds(bornes, { padding: [30, 30], maxZoom: 10 }); dejaCadre = true; }
     setTimeout(() => ofm.invalidateSize(), 50);
+    dessinerProfil();
   }
 
   function infoOFM() {
