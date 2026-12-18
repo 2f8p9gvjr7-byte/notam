@@ -686,3 +686,6 @@ header .lien-haut { padding: 6px 8px; }
 .pf-nom { font: 700 9.5px system-ui, sans-serif; paint-order: stroke; stroke: #fff; stroke-width: 2.5px; }
 .profil-svg rect[data-pf] { cursor: pointer; }
 .pf-vol-t { paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+.profil-choix { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 4px 2px; font-size: 13px; color: var(--doux); }
+.profil-choix[hidden] { display: none; }
+.profil-choix button { min-width: 38px; padding: 6px 10px; border-radius: 14px; border: 2px solid; background: #fff; font: 700 14px system-ui, sans-serif; }

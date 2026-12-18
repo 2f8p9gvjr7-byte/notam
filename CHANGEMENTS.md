@@ -1,3 +1,9 @@
+# Q-code — version 4.9.55 (18/12/2026)
+
+- Coupe verticale : toucher un endroit où plusieurs blocs se superposent affiche
+  « Plusieurs ici : 11 12 13… » ; chaque bouton ouvre le bon NOTAM (avant, on tombait sur le bloc
+  du dessus, et toucher les numéros ne faisait rien). Étiquettes non coupées près des bords.
+
 # Q-code — version 4.9.54 (18/12/2026)
 
 - Coupe verticale : numéros regroupés quand les blocs se superposent (« 4·5·6·7 »), étiquette du

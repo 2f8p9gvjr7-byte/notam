@@ -1825,11 +1825,13 @@
     const yVol = Y(altVol);
     groupes.forEach((gr) => {
       let txt = gr.noms.join("·"); if (txt.length > 18) txt = gr.noms.slice(0, 4).join("·") + (gr.noms.length > 4 ? "…" : "");
-      const lx = Math.min(Math.max((gr.x1 + gr.x2) / 2, g + 24), W - d - 24);
+      // près du bord droit : texte aligné à droite pour ne pas être coupé
+      const cx = (gr.x1 + gr.x2) / 2, lt = txt.length * 5.6, adroite = cx + lt / 2 > W - d - 2, agauche = cx - lt / 2 < g + 2;
+      const lx = adroite ? W - d - 2 : agauche ? g + 3 : cx, ancre = adroite ? "end" : agauche ? "start" : "middle";
       let ly = gr.y1 + 12;                                   // en haut du groupe…
       if (Math.abs(ly - yVol) < 10) ly = yVol + 13;          // …sans écrire sur la ligne du plafond
       ly = Math.min(ly, gr.y2 - 3);
-      svg += `<text x="${lx}" y="${ly}" class="pf-nom" fill="${gr.c}" text-anchor="middle">${esc(txt)}</text>`;
+      svg += `<text x="${lx}" y="${ly}" class="pf-nom" fill="${gr.c}" text-anchor="${ancre}">${esc(txt)}</text>`;
     });
     // plafond du vol : étiquette à gauche, au départ (zone dégagée)
     svg += `<line x1="${g}" x2="${W - d}" y1="${yVol}" y2="${yVol}" class="pf-vol"/><text x="${g + 3}" y="${yVol - 3}" class="pf-vol-t" text-anchor="start">plafond ${altVol.toLocaleString("fr-FR")} ft</text>`;
@@ -1844,14 +1846,26 @@
     svg += `<text x="${W - d}" y="${hh - 4}" class="pf-ax" text-anchor="end">${Math.round(total)} NM</text></svg>`;
     const traverse = blocs.filter((bl) => bl.lim.b.v <= altVol && !(bl.lim.b.sol && bl.lim.b.v > 0 && bl.lim.b.v > altVol));
     boite.hidden = false;
-    boite.onclick = (e) => {
-      const r = e.target.closest("[data-pf]"); if (!r) return;
-      const bl = blocs[+r.dataset.pf]; if (!bl) return;
-      const lim = (x) => (x.v >= 99999 ? "illimité" : x.v === 0 && x.sol ? "sol" : x.v.toLocaleString("fr-FR") + " ft" + (x.sol ? " sol" : ""));
+    // 4.9.55 — toucher : tous les blocs sous le doigt ; s'il y en a plusieurs, on propose le choix
+    const lim = (x) => (x.v >= 99999 ? "illimité" : x.v === 0 && x.sol ? "sol" : x.v.toLocaleString("fr-FR") + " ft" + (x.sol ? " sol" : ""));
+    const ouvrirBloc = (bl) => {
       if (bl.type === "notam") montrer(+bl.nom);
       else toast(`${bl.type === "rtba" ? "RTBA " : ""}${bl.nom} : ${lim(bl.lim.b)} → ${lim(bl.lim.h)}`, 4000);
     };
-    boite.innerHTML = `<div class="profil-titre">Coupe verticale${blocs.length ? ` · <b>${traverse.length}</b> sous votre plafond` : " · rien sur la route"}</div>${svg}<div class="profil-note">Touchez un bloc pour le détail · hauteurs « sol » en pointillé, relief non représenté.</div>`;
+    boite.onclick = (e) => {
+      const choix = e.target.closest("[data-choix]");
+      if (choix) { const bl = blocs[+choix.dataset.choix]; if (bl) ouvrirBloc(bl); return; }
+      const sv = boite.querySelector("svg"); if (!sv || !sv.contains(e.target)) return;
+      const r = sv.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width) * W;
+      const ici = blocs.map((bl, k) => ({ bl, k })).filter(({ bl }) => x >= bl.x1 - 4 && x <= bl.x2 + 4);
+      const barre = boite.querySelector(".profil-choix");
+      if (!ici.length) { if (barre) barre.hidden = true; return; }
+      if (ici.length === 1) { if (barre) barre.hidden = true; ouvrirBloc(ici[0].bl); return; }
+      ici.sort((a, b) => (+a.bl.nom || 999) - (+b.bl.nom || 999));
+      barre.hidden = false;
+      barre.innerHTML = `<span>Plusieurs ici :</span>` + ici.map(({ bl, k }) => `<button data-choix="${k}" style="border-color:${bl.c};color:${bl.c}">${esc(bl.nom)}</button>`).join("");
+    };
+    boite.innerHTML = `<div class="profil-titre">Coupe verticale${blocs.length ? ` · <b>${traverse.length}</b> sous votre plafond` : " · rien sur la route"}</div>${svg}<div class="profil-choix" hidden></div><div class="profil-note">Touchez un bloc pour le détail · hauteurs « sol » en pointillé, relief non représenté.</div>`;
   }
   const total0 = (pts) => pts.slice(1).reduce((s0, p, k) => s0 + distCap(pts[k], p).nm, 0);
   function dessinerOFM() {
