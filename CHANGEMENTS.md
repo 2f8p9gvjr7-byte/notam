@@ -1,3 +1,11 @@
+# Q-code — version 4.9.56 (21/12/2026)
+
+- Bouton RTBA : un briefing ordinaire qui cite « ZONE R… » n'est plus pris pour un texte
+  d'activation sans dates (faux « aucune branche active »). S'il n'y a pas de NOTAM RTBA dans la
+  copie, l'appli le dit : RTBA non activé ce jour-là, ou copie hors zone → vérifier sur l'AZBA.
+- Messages du bouton RTBA cohérents avec la ligne du Briefing (sans dates, trop ancien…).
+- Banc de tests : 56 cas.
+
 # Q-code — version 4.9.55 (18/12/2026)
 
 - Coupe verticale : toucher un endroit où plusieurs blocs se superposent affiche

@@ -1,5 +1,5 @@
 // Banc de tests du tri des NOTAM (codes.js). Usage : node banc.js [chemin/codes.js]
-// Lancer avec : node banc-notam.js  (doit afficher « 55/55 cas corrects » avant chaque nouvelle version)
+// Lancer avec : node banc-notam.js  (doit afficher « 56/56 cas corrects » avant chaque nouvelle version)
 const C = require(process.argv[2] || require("path").join(__dirname, "codes.js"));
 const U = (s) => { const [d, h] = s.split(" "); const [y, mo, j] = d.split("-").map(Number); const [hh, mm] = h.split(":").map(Number); return Date.UTC(y, mo - 1, j, hh, mm); };
 // Vol de référence : lun. 30/11/2026, départ 09:00 UTC, 2 h, plafond 6500 ft
@@ -95,6 +95,8 @@ const rtCas = (nom, cond) => { nbRt++; if (cond) ok++; else ko.push(nom); };
   rtCas("Collage séparé ancien : rien d'actif ET couverture avant le vol (pas de fausse assurance)", !Object.keys(s2.zones).length && s2.couvert < U("2026-12-02 09:00"));
   const s3 = C.lireRTBATexte("ZONE R45A / 0800-1000:ACTIVE", DEP, DEP + DUR * 60000);
   rtCas("Collage du seul texte E : lu, mais signalé sans dates", !!s3.zones.R45A && s3.sansDates);
+  const s5 = C.lireRTBATexte("LFFA-A1234/26\nE) TRAVAUX ZONE RESIDENTIELLE ZONE R45 CITEE POUR INFO\n", DEP, DEP + DUR * 60000);
+  rtCas("Briefing ordinaire qui cite « ZONE R… » : pas pris pour un texte RTBA (bug 4.9.55)", s5.notams === 0);
   const s4 = C.lireRTBATexte("RWY CLSD", DEP, DEP + DUR * 60000);
   rtCas("Collage sans RTBA : refusé", s4.notams === 0);
 }

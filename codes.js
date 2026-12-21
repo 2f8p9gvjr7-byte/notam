@@ -1097,7 +1097,8 @@ function lireRTBATexte(texte, t1, t2) {
     if (f != null) couvert = couvert == null ? f : Math.max(couvert, f);
     lireRTBA(n).forEach(ajouter);
   });
-  if (!vus && /ZONE\s+R/i.test(texte || "")) {
+  // 4.9.56 : seulement un vrai texte d'activation (« ZONE R45A / 0800-1000:ACTIVE »), pas n'importe quel « ZONE R… »
+  if (!vus && /ZONE\s+R\s?\d+[A-Z0-9.]*\s*\/\s*\d{4}\s*-\s*\d{4}/i.test(texte || "")) {
     // Texte E) seul, sans dates : on le rattache aux jours du créneau de vol (date à vérifier par le pilote)
     lireRTBA({ debut: t1 - 86400000, fin: t2 + 86400000, champs: { E: "RTBA " + texte } }).forEach(ajouter);
     vus = 1; sansDates = true;

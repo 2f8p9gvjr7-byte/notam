@@ -3,7 +3,7 @@ var toastTimer = null; // déclaré en tête : toast() peut servir dès le déma
    IMPORTANT : à chaque modification de l'appli, augmenter APP_VERSION ici
    ET VERSION dans sw.js (mêmes valeurs). C'est ce changement qui déclenche
    la mise à jour automatique sur les téléphones. */
-const APP_VERSION = "4.9.55";
+const APP_VERSION = "4.9.56";
 
 const $ = (s) => document.querySelector(s);
 document.getElementById("version").textContent = "Version " + APP_VERSION;
@@ -468,7 +468,7 @@ function htmlRTBAvide(r, t1, t2, entete) {
       + (couvert != null ? `<br><small>Activations connues jusqu'au ${fDate(couvert)}.</small>` : "") + `</div>`;
   }
   if (couvert != null) return `<div class="rtba-ligne rtba-calme">${IC("coche")} RTBA : aucune branche active pendant votre vol.</div>`;
-  return `<div class="rtba-ligne rtba-attente">${IC("alerte")} <b>RTBA : aucun NOTAM RTBA dans ce briefing</b> (couloir étroit ?). Sur SOFIA, faites un briefing large du jour du vol, « Copier SOFIA », puis touchez <b>RTBA</b> en haut de l'appli.</div>`;
+  return `<div class="rtba-ligne rtba-attente">${IC("alerte")} <b>RTBA : aucun NOTAM RTBA dans ce briefing</b> : soit le RTBA n'est pas activé ce jour-là, soit votre couloir est trop étroit. Vérifiez sur la carte <b>AZBA</b>, ou faites sur SOFIA un briefing large, « Copier SOFIA », puis touchez <b>RTBA</b>.</div>`;
 }
 function htmlRTBA(z) {
   const noms = Object.keys(z || {});
@@ -645,10 +645,11 @@ $("#btnRtba").addEventListener("click", async () => {
   }
   if (!t || !t.trim()) { toast("Presse-papiers vide : dans SOFIA, faites un briefing large du jour du vol puis « Copier SOFIA »", 5500); return; }
   const res = window.azbaSepare && window.azbaSepare.ajouter(t);
-  if (!res) { toast("Pas de NOTAM RTBA dans la copie : faites sur SOFIA un briefing large (grand couloir) du jour du vol, puis « Copier SOFIA »", 6000); return; }
+  if (!res) { toast("Aucun NOTAM RTBA dans cette copie. Soit le RTBA n'est pas activé ce jour-là, soit la copie ne couvre pas la zone. Vérifiez sur la carte AZBA (bouton AZBA).", 7000); return; }
   const nb = Object.keys(res.zones).length;
-  toast(nb ? `RTBA récupéré : ${nb} branche${nb > 1 ? "s" : ""} active${nb > 1 ? "s" : ""} pendant votre vol. Aucun NOTAM ajouté à la liste.`
-           : "RTBA récupéré : aucune branche active pendant votre vol. Aucun NOTAM ajouté à la liste.", 5500);
+  if (res.sansDates) toast(nb ? `Texte RTBA sans dates : ${nb} branche${nb > 1 ? "s" : ""} retenue${nb > 1 ? "s" : ""}. Vérifiez qu'il est bien du jour du vol.` : "Texte RTBA sans dates : rien d'actif à vos heures. Vérifiez qu'il est bien du jour du vol.", 6500);
+  else toast(nb ? `RTBA récupéré : ${nb} branche${nb > 1 ? "s" : ""} active${nb > 1 ? "s" : ""} pendant votre vol. Aucun NOTAM ajouté à la liste.`
+           : (res.couvert != null && res.couvert < (dernierTri ? dernierTri.t1 : Date.now()) ? "NOTAM RTBA trop ancien : il ne couvre pas votre vol." : "RTBA récupéré : aucune branche active pendant votre vol. Aucun NOTAM ajouté à la liste."), 5500);
   if (typeof window.rafraichirCarte === "function") window.rafraichirCarte();
 });
 let positionTri = 0;
