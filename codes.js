@@ -1127,4 +1127,79 @@ function rtbaDuBriefing(r, t1, t2) {
   return z;
 }
 
-if (typeof module !== "undefined") module.exports = { lireRTBA, lireRTBATexte, separerRTBA, rtbaDuBriefing, estRTBA, decoder, rechercher, chercherLexique, estNotamComplet, lireChamps, evaluerNotam, lireLimite, soleil, trierBriefing, decouperBriefing, plagesEntre, lireEntetePIB, SUJETS, ETATS, FAMILLES, LEXIQUE };
+/* 4.9.60 — Couloir NOTAM (testé par banc-notam.js).
+   route = { pts: [{lat, lon}…], inconnus: [], local, rayonLocal } ou null si le trajet n'est pas connu.
+   Règle : au moindre doute sur la route, RIEN n'est écarté et r.couloirMotif dit pourquoi. */
+function distancePointRoute(lat, lon, pts) {
+  const k = Math.cos((lat * Math.PI) / 180), P = (q) => [(q.lon - lon) * k * 60, (q.lat - lat) * 60];   // NM, plan local
+  let best = Infinity;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, ay] = P(pts[i]), [bx, by] = P(pts[i + 1]), dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+    const t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
+    best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
+  }
+  return best;
+}
+function appliquerCouloir(r, cNm, route) {
+  r.ecarter.couloir = [];
+  r.couloirMotif = "";
+  if (!(cNm > 0)) return r;
+  if (!route) { r.couloirMotif = "trajet"; return r; }
+  if (route.inconnus && route.inconnus.length) { r.couloirMotif = "inconnu"; return r; }
+  if (!route.pts || route.pts.length < 2) { r.couloirMotif = "trajet"; return r; }
+  r.garder = r.garder.filter((n) => {
+    if (n.lat == null || n.lon == null) return true;
+    const m = ((n.champs && n.champs.Q) || "").match(/\d{4}[NS]\d{5}[EW]\s*(\d{3})(?!\d)/);
+    if (!m || +m[1] > 50) return true;                 // rayon absent ou régional : à lire
+    let d = distancePointRoute(n.lat, n.lon, route.pts);
+    // vol local ou circuit : toute la zone de vol local compte, pas seulement le tracé
+    if (route.local) d = Math.min(d, Math.max(0, distancePointRoute(n.lat, n.lon, [route.pts[0], route.pts[0]]) - (route.rayonLocal || 0)));
+    const bord = d - +m[1];
+    if (!(bord > cNm + 0.7)) return true;              // la ligne Q est arrondie à la minute (jusqu'à 0,6 NM d'écart)
+    n.horsCouloir = bord;
+    r.ecarter.couloir.push(n);
+    return false;
+  });
+  return r;
+}
+
+/* 4.9.61 — Sauvegarde de Mes zones : lecture d'un fichier (qui peut venir de quelqu'un d'autre).
+   Chaque champ est contrôlé avant d'entrer dans l'appli ; formeOk(texte) dit si les limites sont lisibles.
+   Renvoie { zones, refusees } ou { erreur }. */
+function lireSauvegardeZones(texte, formeOk) {
+  let d;
+  try { d = JSON.parse(String(texte).replace(/^\uFEFF/, "")); } catch (e) { return { erreur: "Ce fichier n'est pas une sauvegarde de Mes zones." }; }
+  if (!d || d.type !== "qcode-mes-zones" || !Array.isArray(d.zones)) return { erreur: "Ce fichier n'est pas une sauvegarde de Mes zones." };
+  if (d.format !== 1) return { erreur: "Sauvegarde faite avec une version plus récente : mettez l'appli à jour." };
+  if (d.zones.length > 500) return { erreur: "Trop de zones dans ce fichier (500 au maximum)." };
+  const txt = (v, max) => (typeof v === "string" ? v.slice(0, max) : "");
+  const jour = (v) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(new Date(v + "T00:00:00Z").getTime()) ? v : "");
+  const zones = []; let refusees = 0;
+  d.zones.forEach((z) => {
+    // limites illisibles, ou date présente mais fausse (la zone s'afficherait à tort) : zone refusée
+    if (!z || typeof z !== "object" || typeof z.texte !== "string" || z.texte.length > 50000 || !formeOk(z.texte)
+      || (z.debut && !jour(z.debut)) || (z.fin && !jour(z.fin))) { refusees++; return; }
+    zones.push({
+      id: typeof z.id === "string" && /^z\d{1,20}$/.test(z.id) ? z.id : "",
+      visible: z.visible !== false,
+      nom: txt(z.nom, 200), bas: txt(z.bas, 100), haut: txt(z.haut, 100), note: txt(z.note, 5000), ref: txt(z.ref, 200),
+      debut: jour(z.debut), fin: jour(z.fin), texte: z.texte,
+      couleur: typeof z.couleur === "string" && /^#[0-9a-f]{6}$/i.test(z.couleur) ? z.couleur : "#8e24aa",
+    });
+  });
+  return { zones, refusees };
+}
+/* Répartit les zones lues : nouvelles, déjà présentes à l'identique, ou présentes mais différentes */
+function comparerZones(actuelles, lues) {
+  const CH = ["nom", "bas", "haut", "note", "ref", "debut", "fin", "texte", "couleur"];
+  const pareil = (a, b) => CH.every((c) => (a[c] || "") === (b[c] || ""));
+  const res = { nouvelles: [], identiques: 0, differentes: [] };
+  lues.forEach((z) => {
+    if (actuelles.some((a) => pareil(a, z)) || res.nouvelles.some((a) => pareil(a, z))) res.identiques++;
+    else if (z.id && actuelles.some((a) => a.id === z.id)) res.differentes.push(z);
+    else res.nouvelles.push(z);
+  });
+  return res;
+}
+
+if (typeof module !== "undefined") module.exports = { lireSauvegardeZones, comparerZones, appliquerCouloir, distancePointRoute, lireRTBA, lireRTBATexte, separerRTBA, rtbaDuBriefing, estRTBA, decoder, rechercher, chercherLexique, estNotamComplet, lireChamps, evaluerNotam, lireLimite, soleil, trierBriefing, decouperBriefing, plagesEntre, lireEntetePIB, SUJETS, ETATS, FAMILLES, LEXIQUE };

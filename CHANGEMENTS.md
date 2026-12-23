@@ -1,3 +1,29 @@
+# Q-code — version 4.9.61 (23/12/2026)
+
+- **Mes zones : Sauvegarder / Restaurer** (fichier .json). La restauration ajoute les zones manquantes,
+  ignore celles déjà présentes, demande avant de remplacer une zone différente et ne supprime rien.
+  Le contenu du fichier est contrôlé ; une zone aux limites ou aux dates illisibles est refusée et signalée.
+- Banc de tests : cas de la sauvegarde ajoutés.
+
+# Q-code — version 4.9.60 (23/12/2026)
+
+Fiabilité du Couloir NOTAM :
+- Nouveau briefing collé : le tri utilise tout de suite la nouvelle route (avant : celle du vol précédent).
+- Au démarrage, le couloir mémorisé est appliqué dès le premier affichage.
+- Route modifiée (crayon, SkyDemon, saisie) ou rayon local changé : le tri est refait.
+- Vol local et circuit : toute la zone de vol local compte, plus seulement le terrain ou le tracé.
+- Point de route inconnu ou trajet absent du briefing : couloir non appliqué, avec un message.
+- Marge de 0,7 NM : la position de la ligne Q est arrondie à la minute.
+- Ligne Q sans rayon : le NOTAM reste à lire. Briefing sans en-tête : plus d'erreur de tri.
+- Le Briefing indique la route utilisée par le couloir.
+- Carte : couloir NOTAM dessiné autour de la route actuelle ; l'alerte « route hors du couloir »
+  se juge sur le couloir demandé à SOFIA, dont la largeur n'est plus écrasée par le couloir NOTAM.
+
+Autres :
+- Service worker : n'efface plus que les anciennes versions de Q-code.
+- Couches : date des tracés de zones affichée. Aide : couleurs RTBA mises à jour.
+- Banc de tests : cas du couloir et du service worker ajoutés.
+
 # Q-code — version 4.9.59 (23/12/2026)
 
 - Bouton RTBA retiré de l'en-tête (méthode : briefing SOFIA large + Couloir NOTAM dans l'appli).

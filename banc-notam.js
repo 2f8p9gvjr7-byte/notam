@@ -1,5 +1,5 @@
 // Banc de tests du tri des NOTAM (codes.js). Usage : node banc.js [chemin/codes.js]
-// Lancer avec : node banc-notam.js  (doit afficher « 56/56 cas corrects » avant chaque nouvelle version)
+// Lancer avec : node banc-notam.js  (doit afficher « 78/78 cas corrects » avant chaque nouvelle version)
 const C = require(process.argv[2] || require("path").join(__dirname, "codes.js"));
 const U = (s) => { const [d, h] = s.split(" "); const [y, mo, j] = d.split("-").map(Number); const [hh, mm] = h.split(":").map(Number); return Date.UTC(y, mo - 1, j, hh, mm); };
 // Vol de référence : lun. 30/11/2026, départ 09:00 UTC, 2 h, plafond 6500 ft
@@ -99,6 +99,52 @@ const rtCas = (nom, cond) => { nbRt++; if (cond) ok++; else ko.push(nom); };
   rtCas("Briefing ordinaire qui cite « ZONE R… » : pas pris pour un texte RTBA (bug 4.9.55)", s5.notams === 0);
   const s4 = C.lireRTBATexte("RWY CLSD", DEP, DEP + DUR * 60000);
   rtCas("Collage sans RTBA : refusé", s4.notams === 0);
+}
+// ---- 4.9.60 : Couloir NOTAM ----
+const cou = (nom, qPos, route, att, cNm = 5) => {
+  const r = C.trierBriefing(N({ q: "LFEE/QRTCA/IV/BO/W/000/065/" + qPos }), DEP, DUR, ALT); C.appliquerCouloir(r, cNm, route);
+  rtCas("Couloir : " + nom, (r.garder.length ? "lire" : r.ecarter.couloir.length ? "ecarte" : "perdu") === att);
+};
+const pt = (lat, lon) => ({ lat, lon });
+const DROITE = { pts: [pt(48, 6), pt(48, 8)], inconnus: [] };          // route est-ouest ; 1' de latitude = 1 NM
+const LOCAL = { pts: [pt(48, 6), pt(48, 6)], inconnus: [], local: true, rayonLocal: 20 };
+cou("NOTAM sur la route", "4800N00700E002", DROITE, "lire");
+cou("bord du cercle à 5 NM pile", "4807N00700E002", DROITE, "lire");
+cou("bord du cercle à 6 NM", "4808N00700E002", DROITE, "ecarte");
+cou("même NOTAM, couloir 10 NM", "4808N00700E002", DROITE, "lire", 10);
+cou("au-delà de la destination", "4800N00830E002", DROITE, "ecarte");
+cou("rayon supérieur à 50 NM", "4600N00700E060", DROITE, "lire");
+cou("ligne Q sans rayon", "4600N00700E", DROITE, "lire");
+cou("trajet inconnu : rien n'est écarté", "4600N00700E002", null, "lire");
+cou("point de route inconnu : rien n'est écarté", "4600N00700E002", { pts: DROITE.pts, inconnus: ["ZZZZ"] }, "lire");
+cou("vol local 20 NM, NOTAM à 12 NM", "4812N00600E002", LOCAL, "lire");
+cou("vol local 20 NM, NOTAM à 48 NM", "4848N00600E002", LOCAL, "ecarte");
+cou("réglage « celui du briefing »", "4600N00700E002", DROITE, "lire", 0);
+{ // versions synchronisées et caches des autres applis préservés
+  const fs = require("fs"), path = require("path"), lire = (f) => fs.readFileSync(path.join(__dirname, f), "utf8");
+  const sw = lire("sw.js"), v = (sw.match(/VERSION = "([^"]+)"/) || [])[1];
+  rtCas("Versions identiques dans app.js et sw.js", !!v && lire("app.js").includes(`APP_VERSION = "${v}"`));
+  const ec = {}, effaces = [];
+  let fini;
+  new Function("self", "caches", "fetch", sw)({ addEventListener: (t, f) => { ec[t] = f; }, clients: { claim() {} }, location: {} },
+    { keys: () => ({ then: (f) => { f(["qcode-v4.9.1", "qcode-v" + v, "qcode-tuiles", "autre-appli-v3"]); return { then() {} }; } }), delete: (k) => effaces.push(k) });
+  ec.activate({ waitUntil: (x) => { fini = x; } });
+  rtCas("Service worker : n'efface que les anciennes versions de Q-code", effaces.join() === "qcode-v4.9.1");
+}
+// ---- 4.9.61 : sauvegarde de Mes zones ----
+{
+  const Z = { id: "z1", visible: false, nom: "ZRT A", bas: "SFC", haut: "FL065", note: "", ref: "SUP 1/26", debut: "2026-12-01", fin: "2026-12-31", texte: "OK", couleur: "#e65100" };
+  const F = (zones, x) => JSON.stringify(Object.assign({ type: "qcode-mes-zones", format: 1, zones }, x));
+  const lire = (t) => C.lireSauvegardeZones(t, (g) => g === "OK");
+  rtCas("Sauvegarde : aller-retour sans perte", JSON.stringify(lire(F([Z])).zones[0]) === JSON.stringify(Object.assign({ id: "", visible: false }, Z)));
+  rtCas("Sauvegarde : fichier étranger refusé", !!lire("bonjour").erreur && !!lire('{"zones":[]}').erreur && !!lire("null").erreur);
+  rtCas("Sauvegarde : format plus récent refusé", !!lire(F([Z], { format: 2 })).erreur);
+  const p = lire(F([Object.assign({}, Z, { id: 'z1" onclick="x', couleur: 'red"><img src=x>' })])).zones[0];
+  rtCas("Sauvegarde : couleur et identifiant piégés neutralisés", p.id === "" && p.couleur === "#8e24aa");
+  rtCas("Sauvegarde : limites ou dates illisibles refusées", lire(F([Object.assign({}, Z, { texte: "?" }), Object.assign({}, Z, { fin: "31/12" }), null])).refusees === 3);
+  rtCas("Restauration : zone identique ignorée", C.comparerZones([Z], [Z]).identiques === 1);
+  rtCas("Restauration : zone modifiée signalée", C.comparerZones([Z], [Object.assign({}, Z, { haut: "FL100" })]).differentes.length === 1);
+  rtCas("Restauration : zone absente ajoutée", C.comparerZones([], [Z]).nouvelles.length === 1);
 }
 console.log(`${ok}/${CAS.length + 3 + nbRt} cas corrects`);
 ko.forEach((k) => console.log("  ✗ " + k));

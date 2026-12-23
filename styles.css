@@ -326,6 +326,7 @@ h1 { white-space: nowrap; }
 .zone-couleurs { display: flex; gap: 10px; } .zone-couleurs .pastille { width: 26px; height: 26px; } .zone-couleurs .pastille.on { border-color: #fff; box-shadow: 0 0 0 2px var(--orange); }
 .zone-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .zone-actions button { flex: 1; background: transparent; border: 1px solid var(--bord); color: var(--texte); border-radius: 9px; padding: 8px 6px; font-size: 14px; }
+.zone-sauv { margin: 0 0 12px; }
 .zone-actions button.principal { background: var(--orange); color: #0d1526; border-color: var(--orange); font-weight: 700; }
 .zone-actions button.on { background: #8e24aa; border-color: #8e24aa; color: #fff; }
 .zone-nom { font: 700 12px Helvetica, Arial, sans-serif; white-space: nowrap; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff; transform: translate(-50%, -50%); display: inline-block; }

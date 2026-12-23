@@ -488,7 +488,10 @@
         <button data-act="modifier" title="Modifier">${ICO("crayon")}</button>
         <button data-act="suppr" title="Supprimer">${ICO("poubelle")}</button>
       </div>`).join("") : `<p class="note">Aucune zone. Ajoutez par exemple une ZRT d'un SUP AIP : elle s'affichera sur la carte OFM et sur vos captures calées.</p>`)
-      + `<button id="zAjouter" class="zone-ajouter">＋ Ajouter une zone</button>`;
+      + `<button id="zAjouter" class="zone-ajouter">＋ Ajouter une zone</button>
+        <div class="zone-actions zone-sauv">${zones.length ? `<button id="zSauver">Sauvegarder</button>` : ""}<button id="zRestaurer">Restaurer</button></div>`;
+    if ($("#zSauver")) $("#zSauver").addEventListener("click", sauvegarderZones);
+    $("#zRestaurer").addEventListener("click", () => $("#zonesFichier").click());
     $("#zAjouter").addEventListener("click", () => { zoneEditee = "nouvelle"; afficherZones(); });
     p.querySelectorAll(".zone-ligne button").forEach((b) => b.addEventListener("click", () => {
       const id = b.closest(".zone-ligne").dataset.id, z = zones.find((x) => x.id === id);
@@ -499,6 +502,46 @@
       if (act === "suppr" && confirm(`Supprimer la zone « ${z.nom || "Zone"} » ?`)) { zones = zones.filter((x) => x.id !== id); sauverZones(); afficherZones(); rafraichir(); }
     }));
   }
+  /* 4.9.61 — sauvegarde de Mes zones dans un fichier, et restauration (rien n'est supprimé) */
+  async function sauvegarderZones() {
+    const d = new Date(), p2 = (v) => String(v).padStart(2, "0");
+    const nom = `mes-zones-qcode-${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}.json`;
+    const fichier = new File([JSON.stringify({ type: "qcode-mes-zones", format: 1, date: d.toISOString(), zones }, null, 2)], nom, { type: "application/json" });
+    try {
+      if (navigator.canShare && navigator.canShare({ files: [fichier] })) { await navigator.share({ files: [fichier], title: "Mes zones Q-code" }); return; }
+    } catch (e) { if (e && e.name === "AbortError") return; }
+    const url = URL.createObjectURL(fichier), a = document.createElement("a");
+    a.href = url; a.download = nom; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    toast(`Sauvegarde téléchargée : ${nom}`, 4500);
+  }
+  function restaurerZones(texte) {
+    const lu = lireSauvegardeZones(texte, (t) => !geometrieZone(t).erreur);
+    if (lu.erreur) { toast(lu.erreur, 5000); return; }
+    const c = comparerZones(zones, lu.zones), nb = c.differentes.length, s = (n) => (n > 1 ? "s" : "");
+    const remplacer = nb > 0 && confirm(`${nb} zone${s(nb)} de ce fichier existe${nb > 1 ? "nt" : ""} déjà ici avec un contenu différent (${c.differentes.slice(0, 4).map((z) => z.nom || "Zone").join(", ")}${nb > 4 ? "…" : ""}).\n\nOK : prendre la version du fichier.\nAnnuler : garder la vôtre.`);
+    const avant = zones;
+    const neuves = c.nouvelles.map((z, i) => Object.assign({}, z, { id: z.id && c.nouvelles.findIndex((x) => x.id === z.id) === i ? z.id : "z" + (Date.now() * 1000 + i) }));
+    zones = zones.map((z) => (remplacer && c.differentes.find((x) => x.id === z.id)) || z).concat(neuves);
+    try { localStorage.setItem("cZones", JSON.stringify(zones)); }
+    catch (e) { zones = avant; toast("Restauration annulée : mémoire du téléphone pleine.", 5000); return; }
+    afficherZones(); rafraichir();
+    const m = [];
+    if (neuves.length) m.push(`${neuves.length} ajoutée${s(neuves.length)}`);
+    if (nb) m.push(remplacer ? `${nb} remplacée${s(nb)}` : `${nb} gardée${s(nb)} telle${s(nb)} quelle${s(nb)}`);
+    if (c.identiques) m.push(`${c.identiques} déjà présente${s(c.identiques)}`);
+    if (lu.refusees) m.push(`⚠ ${lu.refusees} illisible${s(lu.refusees)}, non reprise${s(lu.refusees)}`);
+    toast("Mes zones : " + (m.join(" · ") || "aucune zone dans ce fichier"), 6000);
+  }
+  $("#zonesFichier").addEventListener("change", async () => {
+    const inp = $("#zonesFichier"), f = inp.files && inp.files[0];
+    if (!f) return;
+    try {
+      if (f.size > 5000000) toast("Fichier trop gros pour une sauvegarde de Mes zones.", 4500);
+      else restaurerZones(await f.text());
+    } catch (e) { toast("Fichier illisible : " + ((e && e.message) || e), 4500); }
+    inp.value = "";
+  });
   function remplirForm(v) {
     ["zNom", "zBas", "zHaut", "zNote", "zRef", "zDebut", "zFin", "zTexte", "zCouleur"].forEach((id) => { const e = document.getElementById(id); if (e) e.value = v[{ zNom: "nom", zBas: "bas", zHaut: "haut", zNote: "note", zRef: "ref", zDebut: "debut", zFin: "fin", zTexte: "texte", zCouleur: "couleur" }[id]] || ""; });
     const t = document.getElementById("zTexte"); if (t) t.dispatchEvent(new Event("input"));
@@ -784,7 +827,7 @@
     return res;
   };
   /* Couche AZBA/RTBA (4.9.46) : branches actives pendant le vol, d'après le NOTAM SOFIA collé.
-     Rouge = plancher au sol (SFC), bleu = plancher au-dessus du sol, comme la légende du SIA.
+     Rouge foncé = plancher au sol (SFC), rose = plancher au-dessus du sol, comme la légende du SIA.
      Tracés FFVP simplifiés : la carte AZBA officielle fait foi. */
   /* Les 65 branches du réseau RTBA (tableau SIA du 20/04/2023). Tracés FFVP embarqués
      pour 63 d'entre elles ; R145B et R191B n'ont pas de tracé dans zonesr.js. */
@@ -1317,7 +1360,8 @@
   }
   function routeTexte() {
     const champ = $("#ofmRoute");
-    const en = typeof dernierTri !== "undefined" && dernierTri ? dernierTri.entete : null;
+    // 4.9.60 : en-tête du briefing qui vient d'être collé (dernierTri est encore celui d'avant pendant le tri)
+    const en = typeof entete !== "undefined" ? entete : null;
     const sig = en && (en.de || en.vers) ? (en.de || "") + "-" + (en.vers || "") : "";
     let dernierSig = "";
     try { dernierSig = localStorage.getItem("cRouteSig") || ""; } catch (e) {}
@@ -1474,7 +1518,7 @@
   const demiCouloir = () => (couloirCote ? couloirNm : couloirNm / 2);
   let rayonAd = 0;
   try { rayonAd = +(localStorage.getItem("cRayonAd") || 0); } catch (e) {}
-  const rayonTerrains = () => (+((document.getElementById("tCouloir") || {}).value || 0) > 0 ? 0 : rayonAd);   // 4.9.57 : couloir NOTAM = couloir seul
+  const couloirNotam = () => +((document.getElementById("tCouloir") || {}).value || 0);
   function sigBriefing() {
     const en = typeof dernierTri !== "undefined" && dernierTri ? dernierTri.entete : null;
     return en && (en.de || en.vers) ? [en.de, en.vers, en.production || en.depart].join("|") : "";
@@ -1496,9 +1540,6 @@
         localStorage.setItem("cReglagesSofia2", sig);
       } catch (e) {}
     }
-    // 4.9.57 — couloir NOTAM choisi dans Briefing : c'est lui qu'on dessine (le briefing SOFIA peut être plus large)
-    const cn = +((document.getElementById("tCouloir") || {}).value || 0);
-    if (cn > 0) { couloirNm = cn; couloirCote = true; }
     if ((!ref || ref.sig !== sig) && pts.length > 1) {   // nouveau briefing : le couloir suit la route du moment
       ref = { sig, pts: pts.map((p) => [p.lat, p.lon]) };
       try { localStorage.setItem("cCouloirRef", JSON.stringify(ref)); } catch (e) {}
@@ -1687,14 +1728,17 @@
     let ligneCouloir = "";
     const ref = !circuit && couloirOn && pts.length > 1 ? refCouloir(pts) : null;
     if (ref && ref.pts.length > 1) {
-      const r = demiCouloir(), rAd = rayonTerrains();
-      zoneBriefee(ref.pts, r, rAd).forEach((run) => {
+      const r = demiCouloir(), rAd = rayonAd;
+      // 4.9.60 — on dessine le couloir NOTAM autour de la route actuelle (celle du tri) ;
+      // l'alerte « route hors du couloir » se juge toujours sur ce qui a été demandé à SOFIA
+      const cn = inconnus.length ? 0 : couloirNotam();
+      (cn > 0 ? zoneBriefee(pts.map((p) => [p.lat, p.lon]), cn, 0) : zoneBriefee(ref.pts, r, rAd)).forEach((run) => {
         L.polyline(run, { color: "#ffffff", weight: 6, opacity: 0.7, smoothFactor: 0.3, interactive: false }).addTo(ofmCouche);
         L.polyline(run, { color: "#00838f", weight: 3, opacity: 0.95, smoothFactor: 0.3, interactive: false }).addTo(ofmCouche);
       });
       const h = horsCouloir(pts, ref.pts, r, rAd);
       h.morceaux.forEach((m) => L.polyline(m, { color: "#ff6d00", weight: 7, opacity: 0.95, interactive: false }).addTo(ofmCouche));
-      const lib = `Couloir ${+((document.getElementById("tCouloir") || {}).value || 0) > 0 ? "NOTAM" : "SOFIA"} ${couloirNm} NM ${couloirCote ? "de chaque côté" : "au total"}${rAd > r ? ` + ${rAd} NM autour des terrains` : ""}`;
+      const lib = `${cn > 0 ? `Couloir NOTAM ${cn} NM de chaque côté · briefing SOFIA` : "Couloir SOFIA"} ${couloirNm} NM ${couloirCote ? "de chaque côté" : "au total"}${rAd > r ? ` + ${rAd} NM autour des terrains` : ""}`;
       ligneCouloir = h.morceaux.length
         ? `<div class="couloir-alerte">⚠ <b>Route hors du couloir</b> sur ${Math.max(1, Math.round(h.horsNm))} NM (jusqu'à ${h.maxEcart.toFixed(1).replace(".", ",")} NM au-delà, en orange). Les NOTAM de ce secteur ne sont peut-être pas dans votre briefing : refaites-le dans SOFIA avec ces points, puis <a href="#" id="couloirRecaler">recalez le couloir</a>.</div>`
         : `<div class="couloir-ok">${lib} : route entièrement dedans ✓</div>`;
@@ -1874,6 +1918,11 @@
   function dessinerOFM() {
     initOFM();
     if (!ofm) return;
+    // 4.9.60 — route ou rayon local modifiés depuis le dernier tri : on refait le tri (qui redessine la carte)
+    if (typeof dernierTri !== "undefined" && dernierTri && tTexte.value.trim() && trier.routeSig !== window.sigRoute()) {
+      trier();
+      if (trier.routeSig === window.sigRoute() && document.getElementById("tab-carte").classList.contains("actif")) return;
+    }
     ofmCouche.clearLayers();
     for (const k in marqueursOFM) delete marqueursOFM[k];
     dessinerRTBA();
@@ -2064,7 +2113,7 @@
       <div class="ligne-resume">${ICO("notam", "i-notam")}<span class="zs-t">NOTAM<small>du briefing SOFIA</small></span><span class="pastille-nb">${places}/${items.length}</span>${sw("notam", !masquerNotam)}</div>
       <div class="ligne-resume">${ICO("zone", "i-zone")}<span class="zs-t">Mes zones<small>ZRT saisies depuis les SUP AIP</small></span><span class="pastille-nb">${zVis}/${zones.length}</span>${sw("zones", !masquerZones)}</div>
       <div class="ligne-resume">${ICO("carte", "i-zone")}<span class="zs-t">AZBA / RTBA<small>branches actives pendant votre vol, couleurs du SIA</small></span><span class="pastille-nb">${nbAzba()}</span>${sw("azba", !masquerAzba)}</div>
-      <div class="ligne-resume"><span class="zs-t" style="padding-left:34px">Réseau RTBA inactif<small>tracé gris pâle des branches non actives</small></span>${sw("azbaReseau", azbaReseau)}</div>
+      <div class="ligne-resume"><span class="zs-t" style="padding-left:34px">Réseau RTBA inactif<small>en gris pâle${typeof ZONES_R_EDITION !== "undefined" ? " · tracés du " + ZONES_R_EDITION : ""}</small></span>${sw("azbaReseau", azbaReseau)}</div>
       <div class="ligne-resume">${ICO("cercle", "i-cercle")}<span class="zs-t">Cercles indicatifs<small>centre et rayon de la ligne Q</small></span>${sw("cercles", !masquerCercles)}</div>
       <div class="ligne-resume couloir-ligne">${ICO("route", "i-route")}<span class="zs-t">Couloir SOFIA<small>demi-couloir demandé dans SOFIA</small></span>${sw("couloir", couloirOn)}</div>
       <div class="couloir-reglage"${couloirOn ? "" : " hidden"}>
@@ -2158,22 +2207,16 @@
   });
   $("#azbaAnnuler").addEventListener("click", () => { $("#azbaImport").hidden = true; });
   window.rafraichirCarte = () => rafraichir();
-  // 4.9.57 — distance (NM) d'un point à la route : tracé au crayon s'il existe, sinon départ → destination du briefing
-  window.distanceRoute = (lat, lon, de, vers) => {
-    let pts = [];
-    try { pts = routePoints().pts; } catch (e) {}
-    if (pts.length < 2 && typeof AERODROMES !== "undefined" && AERODROMES[de] && AERODROMES[vers])
-      pts = [{ lat: AERODROMES[de][0], lon: AERODROMES[de][1] }, { lat: AERODROMES[vers][0], lon: AERODROMES[vers][1] }];
-    if (pts.length < 2) return null;
-    const k = Math.cos((lat * Math.PI) / 180), P = (q) => [(q.lon - lon) * k * 60, (q.lat - lat) * 60];   // NM, plan local
-    let best = Infinity;
-    for (let i = 0; i < pts.length - 1; i++) {
-      const [ax, ay] = P(pts[i]), [bx, by] = P(pts[i + 1]), dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
-      const t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
-      best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
-    }
-    return best;
+  // 4.9.60 — route utilisée par le Couloir NOTAM (tri dans codes.js). null = trajet du briefing inconnu :
+  // on ne filtre pas, plutôt que de filtrer sur la route d'un vol précédent.
+  window.routeCouloir = () => {
+    const en = typeof entete !== "undefined" ? entete : null;
+    if (!en || !(en.de || en.vers)) return null;
+    const { pts, inconnus } = routePoints();
+    const local = pts.length > 1 && distCap(pts[0], pts[pts.length - 1]).nm < 0.5;
+    return { pts, inconnus, local, rayonLocal };
   };
+  window.sigRoute = () => routeJetons().join(" ") + "|" + rayonLocal;
   document.addEventListener("click", (e) => {
     if (e.target && e.target.id === "azbaSepareEffacer") {
       e.preventDefault();
@@ -2238,5 +2281,7 @@
   $("#modeCapture").classList.toggle("actif", mode === "capture");
   afficherZones();
   majNiveaux();
+  // 4.9.60 — le premier tri (app.js) se fait avant que la carte soit chargée : on le refait avec la route
+  if (tTexte.value.trim()) trier();
   lireImage().then((b) => { if (b) chargerBlob(b, false); else rafraichir(); });
 })();

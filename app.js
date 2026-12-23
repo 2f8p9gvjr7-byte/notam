@@ -3,7 +3,7 @@ var toastTimer = null; // déclaré en tête : toast() peut servir dès le déma
    IMPORTANT : à chaque modification de l'appli, augmenter APP_VERSION ici
    ET VERSION dans sw.js (mêmes valeurs). C'est ce changement qui déclenche
    la mise à jour automatique sur les téléphones. */
-const APP_VERSION = "4.9.59";
+const APP_VERSION = "4.9.61";
 
 const $ = (s) => document.querySelector(s);
 document.getElementById("version").textContent = "Version " + APP_VERSION;
@@ -558,20 +558,16 @@ function trierInterne() {
   // Prudence : écarté seulement si TOUT le cercle de la ligne Q est hors du couloir ;
   // sans position, ou rayon > 50 NM, le NOTAM reste à lire.
   const cNm = +(($("#tCouloir") || {}).value || 0);
-  r.ecarter.couloir = [];
-  if (cNm > 0 && typeof window.distanceRoute === "function") {
-    const ent = lireEntetePIB(texte);
-    r.garder = r.garder.filter((n) => {
-      if (n.lat == null || n.lon == null) return true;
-      const m = ((n.champs && n.champs.Q) || "").match(/\d{4}[NS]\d{5}[EW](\d{3})/);
-      const rq = m ? +m[1] : 0;
-      if (rq > 50) return true;
-      const d = window.distanceRoute(n.lat, n.lon, ent.de, ent.vers);
-      if (d == null || d - rq <= cNm) return true;
-      n.horsCouloir = Math.round(d - rq);
-      r.ecarter.couloir.push(n);
-      return false;
-    });
+  // 4.9.60 — route relue APRÈS l'en-tête du briefing collé, et couloir non appliqué si la route est douteuse
+  const routeC = typeof window.routeCouloir === "function" ? window.routeCouloir() : null;
+  appliquerCouloir(r, cNm, routeC);
+  trier.routeSig = typeof window.sigRoute === "function" ? window.sigRoute() : null;
+  let etatCouloir = "";
+  if (cNm > 0 && typeof window.routeCouloir === "function") {
+    const non = (t) => `<div class="creneau vieux" id="couloirEtat">${IC("alerte")}<span><b>Couloir NOTAM non appliqué</b> : ${t} Aucun NOTAM n'a été écarté pour la distance.</span></div>`;
+    if (r.couloirMotif === "inconnu") etatCouloir = non(`point de route inconnu (${esc(routeC.inconnus.join(", "))}).`);
+    else if (r.couloirMotif) etatCouloir = non("trajet introuvable dans le briefing collé.");
+    else etatCouloir = `<div class="creneau" id="couloirEtat">${IC("route")}<span>Couloir de ${cNm} NM autour de ${routeC.local ? `votre zone de vol local (${esc(routeC.pts[0].nom)}, ${routeC.rayonLocal} NM)` : esc(routeC.pts.map((p) => p.nom).join(" → "))}</span></div>`;
   }
   r.garder.forEach((n) => { n.groupe = "garder"; });
   for (const [cle, arr] of Object.entries(r.ecarter)) arr.forEach((n) => { n.groupe = cle; });
@@ -583,6 +579,7 @@ function trierInterne() {
     <div class="kpis"><div class="kpi lire"><b>${r.garder.length}</b><span>à lire</span></div><div class="kpi"><b>${nbEcartes}</b><span>écarté${nbEcartes > 1 ? "s" : ""}</span></div><div class="kpi"><b>${r.total - (r.rtbaNotams ? r.rtbaNotams.length : 0)}</b><span>au total</span></div></div>
     ${entete && entete.production && Date.now() - entete.production > 12 * 3600000 ? `<div class="creneau vieux">${IC("alerte")}Briefing produit il y a ${Math.round((Date.now() - entete.production) / 3600000) >= 48 ? Math.floor((Date.now() - entete.production) / 86400000) + " jours" : Math.round((Date.now() - entete.production) / 3600000) + " h"} : refaites-le sur SOFIA avant de voler.</div>` : ""}
     ${!cNm && r.garder.length > 20 ? `<button class="cn-astuce" id="cnAstuce">${IC("route")}<span><b>${r.garder.length} NOTAM à lire</b> : réduisez la liste avec le <b>Couloir NOTAM</b> (5 NM par exemple)</span></button>` : ""}
+    ${etatCouloir}
     <!--RTBA-->
     <details class="bilan-details"><summary>Détails</summary>
     ${entete && (entete.de || entete.vers) ? `<div class="creneau">${IC("route")}Briefing SOFIA ${esc(entete.de || "")} → ${esc(entete.vers || "")}${entete.production ? " · produit le " + fDate(entete.production) : ""}</div>` : ""}
@@ -608,7 +605,7 @@ function trierInterne() {
     if (!arr.length) continue;
     html += `<details class="ecartes"><summary>${esc(RAISONS[cle])} (${arr.length})</summary>${arr.map((n) => {
       let raison = "";
-      if (cle === "couloir" && n.horsCouloir != null) raison = `À ${n.horsCouloir} NM de votre route (bord du cercle)`;
+      if (cle === "couloir" && n.horsCouloir != null) raison = `À ${n.horsCouloir < 10 ? n.horsCouloir.toFixed(1).replace(".", ",") : Math.round(n.horsCouloir)} NM de votre ${routeC && routeC.local ? "zone de vol local" : "route"} (bord du cercle)`;
       if (cle === "altitude" && n.basFt) raison = `Commence à ${n.basFt.toLocaleString("fr-FR")} ft environ`;
       if (cle === "creneau") {
         const st = evaluerNotam(n, trier.t1);

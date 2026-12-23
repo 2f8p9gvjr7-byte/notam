@@ -160,6 +160,7 @@
           <button id="routeModifier" hidden>✎ Modifier la route</button>
           <label class="route-fichier" for="routeFichier">📂 Importer SkyDemon</label>
           <input id="routeFichier" type="file" hidden>
+          <input id="zonesFichier" type="file" hidden>
         </div>
         <div class="route-ligne" hidden>
           <input id="ofmRoute" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Tapez la route : LFGY LFSN">
@@ -272,7 +273,7 @@
           <li>Ajustez la <b>durée réelle</b> du vol (SOFIA met souvent 12 h).</li>
           <li>Lisez <b>« À lire »</b> : le plus important est en haut (zones R, avertissements W, GNSS, obstacles).</li>
           <li><b>Carte</b> : vérifiez votre trait de nav au milieu des repères.</li>
-          <li><b>🗺 AZBA</b> : les branches RTBA actives pendant votre vol sont dessinées sur la carte (couche <b>AZBA / RTBA</b> dans Couches), d'après le NOTAM SOFIA collé — plus besoin de capture d'écran. Rouge = plancher au sol, bleu = plancher au-dessus du sol, et le reste du réseau RTBA est dessiné en pâle ; touchez une branche pour ses horaires. Si votre couloir de NOTAM est étroit (ex. 5 NM), le NOTAM RTBA peut manquer dans le briefing : le plus simple : demandez à SOFIA un grand couloir (30 NM) et réglez « Couloir NOTAM » (5 NM par exemple) dans Votre vol : l'appli lit le RTBA dans tout le briefing et ne garde à lire que les NOTAM proches de la route. En secours, Carte › Couches › « Coller le NOTAM RTBA séparé ». En cas de doute, contrôlez sur la carte AZBA officielle (lien AZBA en haut).</li>
+          <li><b>🗺 AZBA</b> : les branches RTBA actives pendant votre vol sont dessinées sur la carte (couche <b>AZBA / RTBA</b> dans Couches), d'après le NOTAM SOFIA collé — plus besoin de capture d'écran. Rouge foncé = plancher au sol, rose = plancher au-dessus du sol ; le réseau inactif est masqué (Couches › « Réseau RTBA inactif » pour l'afficher) ; touchez une branche pour ses horaires. Si votre couloir de NOTAM est étroit (ex. 5 NM), le NOTAM RTBA peut manquer dans le briefing : le plus simple : demandez à SOFIA un grand couloir (30 NM) et réglez « Couloir NOTAM » (5 NM par exemple) dans Votre vol : l'appli lit le RTBA dans tout le briefing et ne garde à lire que les NOTAM proches de la route (en vol local : proches de votre zone de vol local). Le tri suit la route si vous la modifiez. Si le trajet est introuvable ou si un point est inconnu, le couloir n'est pas appliqué et l'appli le dit. En secours, Carte › Couches › « Coller le NOTAM RTBA séparé ». En cas de doute, contrôlez sur la carte AZBA officielle (lien AZBA en haut).</li>
         </ol>
       </details>
 
@@ -304,6 +305,7 @@
           <li>Dans le SUP AIP (PDF), rubrique <b>Limites latérales / Lateral limits</b> : copiez tout le bloc de coordonnées (arcs et cercles compris).</li>
           <li><b>Mesurer une distance</b> : posez deux doigts sur la carte et gardez-les immobiles une demi-seconde : la distance et le cap entre eux s'affichent (et restent 4 s). Un simple zoom à deux doigts ne mesure rien. Pour une mesure précise, touchez la <b>règle</b> à droite de la carte, puis deux points.</li>
           <li><b>Mes zones → ＋ Ajouter</b> : tapez le nom, plancher, plafond, remarque (horaires, fréquence).</li>
+          <li><b>Sauvegarder</b> met toutes vos zones dans un petit fichier à garder hors du téléphone (mail, iCloud, Drive) ; <b>Restaurer</b> le relit, y compris sur un autre appareil. Rien n'est supprimé, et l'appli demande avant de remplacer une zone modifiée.</li>
           <li>Notez la <b>référence</b> (n° du SUP AIP) et ses dates de <b>début</b> et de <b>fin</b> : la zone disparaît toute seule de la carte une fois le SUP terminé (selon le jour du vol réglé dans Briefing), et « ⚠ SUP terminé » s'affiche dans Mes zones.</li>
           <li>Collez dans la grande case → « ✓ X coordonnées lues ».</li>
           <li><b>👁 Aperçu</b>, comparez avec le dessin du SUP (ou SkyDemon), puis <b>✓ Enregistrer</b>.</li>
@@ -336,7 +338,7 @@
       <details><summary>7. Bon à savoir</summary>
         <ul>
           <li>NOTAM et AZBA sont en <b>UTC</b> ; l'appli affiche l'heure de Paris (UTC +2 l'été, +1 l'hiver).</li>
-          <li>Le <b>RTBA</b> du jour figure aussi dans un NOTAM SOFIA (« ZONES AIRFORCE RTBA ACT ») : l'appli en tire la couche <b>AZBA / RTBA</b> de la carte (réseau complet en pâle ; en couleur, par défaut, seules les branches actives qui coupent votre route ou passent à moins de 3 NM — les autres actives restent en pâle orangé, réglable dans Couches ; horaires au toucher, verdict par rapport à votre route ; 63 des 65 branches ont un tracé embarqué, R145B et R191B n'en ont pas). Les NOTAM RTBA ne figurent plus dans la liste des NOTAM ni en marqueurs sur la carte : ils alimentent uniquement cette couche. Et si votre couloir étroit les a fait sortir du briefing, collez-les séparément (Couches → « Coller le NOTAM RTBA séparé ») : l'appli n'en garde que les créneaux et une ligne « RTBA actif pendant votre vol » dans Briefing. La carte AZBA du SIA n'offre pas d'accès public réutilisable : c'est donc le NOTAM officiel collé qui alimente la couche, avec les tracés FFVP embarqués (simplifiés, la carte AZBA officielle fait foi). Si votre briefing ne contient pas ce NOTAM, refaites-le ou contrôlez sur le site du SIA.</li>
+          <li>Le <b>RTBA</b> du jour figure aussi dans un NOTAM SOFIA (« ZONES AIRFORCE RTBA ACT ») : l'appli en tire la couche <b>AZBA / RTBA</b> de la carte (seules les branches actives sont dessinées, plus marquées et nommées si elles coupent votre route ou passent à moins de 3 NM ; horaires au toucher, verdict par rapport à votre route ; 63 des 65 branches ont un tracé embarqué, R145B et R191B n'en ont pas). Les NOTAM RTBA ne figurent plus dans la liste des NOTAM ni en marqueurs sur la carte : ils alimentent uniquement cette couche. Et si votre couloir étroit les a fait sortir du briefing, collez-les séparément (Couches → « Coller le NOTAM RTBA séparé ») : l'appli n'en garde que les créneaux et une ligne « RTBA actif pendant votre vol » dans Briefing. La carte AZBA du SIA n'offre pas d'accès public réutilisable : c'est donc le NOTAM officiel collé qui alimente la couche, avec les tracés FFVP embarqués (simplifiés, la carte AZBA officielle fait foi). Si votre briefing ne contient pas ce NOTAM, refaites-le ou contrôlez sur le site du SIA.</li>
           <li><b>TT</b> = déclencheur de SUP AIP, pas une activation.</li>
           <li>Vos données (briefing, zones, captures) restent <b>sur ce téléphone</b>.</li>
           <li>L'appli se met à jour toute seule : le numéro de version est affiché en bas.</li>
