@@ -694,3 +694,13 @@ header .lien-haut { padding: 6px 8px; }
 .reglages label.couloir-notam { grid-column: 1 / -1; }
 .reglages label.couloir-notam small { font-weight: 400; }
 .reglages select#tCouloir { font-size: 16px !important; }
+
+/* 4.9.58 — Couloir NOTAM mis en évidence */
+.reglages label.couloir-notam { background: #fff4e0; border-left: 4px solid var(--orange); border-radius: 12px; padding: 10px 12px; gap: 6px; }
+.couloir-notam .cn-titre { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 800; color: #8a4b00; }
+.couloir-notam .cn-titre .ico { width: 18px; height: 18px; }
+.couloir-notam small { font-size: 12.5px; color: #6b5a3c; font-weight: 500; }
+.reglages label.couloir-notam select { background: #fff !important; font-weight: 700; }
+.couloir-notam.cn-flash { box-shadow: 0 0 0 3px var(--orange); transition: box-shadow .2s; }
+.cn-astuce { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; margin: 10px 0 4px; padding: 10px 12px; border-radius: 12px; border: 1px solid #f3cf8f; background: #fff8ec; color: #6b4a00; font: 14px system-ui, sans-serif; cursor: pointer; }
+.cn-astuce .ico { width: 18px; height: 18px; flex: none; color: #b86e00; }

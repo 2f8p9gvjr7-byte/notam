@@ -3,7 +3,7 @@ var toastTimer = null; // déclaré en tête : toast() peut servir dès le déma
    IMPORTANT : à chaque modification de l'appli, augmenter APP_VERSION ici
    ET VERSION dans sw.js (mêmes valeurs). C'est ce changement qui déclenche
    la mise à jour automatique sur les téléphones. */
-const APP_VERSION = "4.9.57";
+const APP_VERSION = "4.9.58";
 
 const $ = (s) => document.querySelector(s);
 document.getElementById("version").textContent = "Version " + APP_VERSION;
@@ -582,6 +582,7 @@ function trierInterne() {
   let html = `<div class="bilan">
     <div class="kpis"><div class="kpi lire"><b>${r.garder.length}</b><span>à lire</span></div><div class="kpi"><b>${nbEcartes}</b><span>écarté${nbEcartes > 1 ? "s" : ""}</span></div><div class="kpi"><b>${r.total - (r.rtbaNotams ? r.rtbaNotams.length : 0)}</b><span>au total</span></div></div>
     ${entete && entete.production && Date.now() - entete.production > 12 * 3600000 ? `<div class="creneau vieux">${IC("alerte")}Briefing produit il y a ${Math.round((Date.now() - entete.production) / 3600000) >= 48 ? Math.floor((Date.now() - entete.production) / 86400000) + " jours" : Math.round((Date.now() - entete.production) / 3600000) + " h"} : refaites-le sur SOFIA avant de voler.</div>` : ""}
+    ${!cNm && r.garder.length > 20 ? `<button class="cn-astuce" id="cnAstuce">${IC("route")}<span><b>${r.garder.length} NOTAM à lire</b> : réduisez la liste avec le <b>Couloir NOTAM</b> (5 NM par exemple)</span></button>` : ""}
     <!--RTBA-->
     <details class="bilan-details"><summary>Détails</summary>
     ${entete && (entete.de || entete.vers) ? `<div class="creneau">${IC("route")}Briefing SOFIA ${esc(entete.de || "")} → ${esc(entete.vers || "")}${entete.production ? " · produit le " + fDate(entete.production) : ""}</div>` : ""}
@@ -624,6 +625,8 @@ function trierInterne() {
     try { d.open = localStorage.getItem(cle) === "1"; } catch (e) {}
     d.addEventListener("toggle", () => { try { localStorage.setItem(cle, d.open ? "1" : "0"); } catch (e) {} });
   });
+  const ast = zone.querySelector("#cnAstuce");
+  if (ast) ast.addEventListener("click", () => { const c = $("#tCouloir"); c.closest("label").scrollIntoView({ behavior: "smooth", block: "center" }); c.closest("label").classList.add("cn-flash"); setTimeout(() => { c.closest("label").classList.remove("cn-flash"); c.focus(); }, 700); });
   const det = zone.querySelector(".bilan-details");
   if (det) { try { det.open = localStorage.getItem("tDetails") === "1"; } catch (e) {} det.addEventListener("toggle", () => { try { localStorage.setItem("tDetails", det.open ? "1" : "0"); } catch (e) {} }); }
   majCompteur();

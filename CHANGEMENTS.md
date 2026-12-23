@@ -1,3 +1,9 @@
+# Q-code — version 4.9.58 (23/12/2026)
+
+- « Couloir NOTAM » mis en évidence (cadre orangé, icône, phrase d'explication).
+- Plus de 20 NOTAM à lire sans couloir réglé : une astuce sous les compteurs propose de le régler ;
+  un toucher amène au réglage, qui clignote.
+
 # Q-code — version 4.9.57 (23/12/2026)
 
 - **Couloir NOTAM** (Briefing › Votre vol) : celui du briefing SOFIA, ou 2/3/5/10 NM de chaque côté.
