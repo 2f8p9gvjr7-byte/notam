@@ -1,3 +1,8 @@
+# Q-code — version 4.9.59 (23/12/2026)
+
+- Bouton RTBA retiré de l'en-tête (méthode : briefing SOFIA large + Couloir NOTAM dans l'appli).
+  Le collage séparé reste en secours dans Carte › Couches › Outils.
+
 # Q-code — version 4.9.58 (23/12/2026)
 
 - « Couloir NOTAM » mis en évidence (cadre orangé, icône, phrase d'explication).

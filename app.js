@@ -3,7 +3,7 @@ var toastTimer = null; // déclaré en tête : toast() peut servir dès le déma
    IMPORTANT : à chaque modification de l'appli, augmenter APP_VERSION ici
    ET VERSION dans sw.js (mêmes valeurs). C'est ce changement qui déclenche
    la mise à jour automatique sur les téléphones. */
-const APP_VERSION = "4.9.58";
+const APP_VERSION = "4.9.59";
 
 const $ = (s) => document.querySelector(s);
 document.getElementById("version").textContent = "Version " + APP_VERSION;
@@ -469,7 +469,7 @@ function htmlRTBAvide(r, t1, t2, entete) {
       + (couvert != null ? `<br><small>Activations connues jusqu'au ${fDate(couvert)}.</small>` : "") + `</div>`;
   }
   if (couvert != null) return `<div class="rtba-ligne rtba-calme">${IC("coche")} RTBA : aucune branche active pendant votre vol.</div>`;
-  return `<div class="rtba-ligne rtba-attente">${IC("alerte")} <b>RTBA : aucun NOTAM RTBA dans ce briefing</b> : soit le RTBA n'est pas activé ce jour-là, soit votre couloir est trop étroit. Vérifiez sur la carte <b>AZBA</b>, ou faites sur SOFIA un briefing large, « Copier SOFIA », puis touchez <b>RTBA</b>.</div>`;
+  return `<div class="rtba-ligne rtba-attente">${IC("alerte")} <b>RTBA : aucun NOTAM RTBA dans ce briefing</b> : soit le RTBA n'est pas activé ce jour-là, soit votre briefing SOFIA est trop étroit (demandez-lui 30 NM et réglez ici le Couloir NOTAM). Vérifiez sur la carte <b>AZBA</b>.</div>`;
 }
 function htmlRTBA(z) {
   const noms = Object.keys(z || {});
@@ -661,7 +661,7 @@ $("#tColler").addEventListener("click", async () => {
   } catch (e) { toast("Touchez la bulle « Coller » qui apparaît, ou appui long dans le champ → Coller", 4500); tTexte.focus(); }
 });
 // 4.9.50 — bouton RTBA en haut : coller d'un geste la copie SOFIA large, l'appli n'en garde que le RTBA
-$("#btnRtba").addEventListener("click", async () => {
+if ($("#btnRtba")) $("#btnRtba").addEventListener("click", async () => {
   let t = "";
   try { t = await navigator.clipboard.readText(); }
   catch (e) {
