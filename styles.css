@@ -689,3 +689,8 @@ header .lien-haut { padding: 6px 8px; }
 .profil-choix { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 4px 2px; font-size: 13px; color: var(--doux); }
 .profil-choix[hidden] { display: none; }
 .profil-choix button { min-width: 38px; padding: 6px 10px; border-radius: 14px; border: 2px solid; background: #fff; font: 700 14px system-ui, sans-serif; }
+
+/* 4.9.57 — couloir NOTAM */
+.reglages label.couloir-notam { grid-column: 1 / -1; }
+.reglages label.couloir-notam small { font-weight: 400; }
+.reglages select#tCouloir { font-size: 16px !important; }

@@ -3,7 +3,7 @@ var toastTimer = null; // déclaré en tête : toast() peut servir dès le déma
    IMPORTANT : à chaque modification de l'appli, augmenter APP_VERSION ici
    ET VERSION dans sw.js (mêmes valeurs). C'est ce changement qui déclenche
    la mise à jour automatique sur les téléphones. */
-const APP_VERSION = "4.9.56";
+const APP_VERSION = "4.9.57";
 
 const $ = (s) => document.querySelector(s);
 document.getElementById("version").textContent = "Version " + APP_VERSION;
@@ -282,7 +282,8 @@ const RAISONS = {
   tt: "Simples renvois vers un SUP AIP (trigger)",
   ifr: "Concernent seulement l'IFR",
   admin: "Administratif (téléphones, gestionnaires…)",
-  checklist: "Listes récapitulatives"
+  checklist: "Listes récapitulatives",
+  couloir: "Hors de votre couloir NOTAM"
 };
 
 function htmlNotamCourt(n, idx, raison) {
@@ -552,6 +553,26 @@ function trierInterne() {
   // 4.9.48 — les NOTAM RTBA sortent de la liste et des marqueurs (cercle régional énorme) :
   // ils alimentent la couche AZBA et le verdict ci-dessous, rien d'autre.
   separerRTBA(r);
+  // 4.9.57 — couloir NOTAM plus étroit que celui demandé à SOFIA : on peut faire UN briefing SOFIA
+  // large (le RTBA y est sûrement) et ne garder à lire que les NOTAM proches de la route.
+  // Prudence : écarté seulement si TOUT le cercle de la ligne Q est hors du couloir ;
+  // sans position, ou rayon > 50 NM, le NOTAM reste à lire.
+  const cNm = +(($("#tCouloir") || {}).value || 0);
+  r.ecarter.couloir = [];
+  if (cNm > 0 && typeof window.distanceRoute === "function") {
+    const ent = lireEntetePIB(texte);
+    r.garder = r.garder.filter((n) => {
+      if (n.lat == null || n.lon == null) return true;
+      const m = ((n.champs && n.champs.Q) || "").match(/\d{4}[NS]\d{5}[EW](\d{3})/);
+      const rq = m ? +m[1] : 0;
+      if (rq > 50) return true;
+      const d = window.distanceRoute(n.lat, n.lon, ent.de, ent.vers);
+      if (d == null || d - rq <= cNm) return true;
+      n.horsCouloir = Math.round(d - rq);
+      r.ecarter.couloir.push(n);
+      return false;
+    });
+  }
   r.garder.forEach((n) => { n.groupe = "garder"; });
   for (const [cle, arr] of Object.entries(r.ecarter)) arr.forEach((n) => { n.groupe = cle; });
   listeTriee = [];
@@ -586,6 +607,7 @@ function trierInterne() {
     if (!arr.length) continue;
     html += `<details class="ecartes"><summary>${esc(RAISONS[cle])} (${arr.length})</summary>${arr.map((n) => {
       let raison = "";
+      if (cle === "couloir" && n.horsCouloir != null) raison = `À ${n.horsCouloir} NM de votre route (bord du cercle)`;
       if (cle === "altitude" && n.basFt) raison = `Commence à ${n.basFt.toLocaleString("fr-FR")} ft environ`;
       if (cle === "creneau") {
         const st = evaluerNotam(n, trier.t1);
@@ -610,6 +632,9 @@ function trierInterne() {
 
 [tDep, tDur, tAlt].forEach((el) => el.addEventListener("change", trier));
 tAlt.addEventListener("input", trier);
+// 4.9.57 — couloir NOTAM mémorisé
+{ const c = $("#tCouloir"); try { const v = localStorage.getItem("tCouloir"); if (v != null) c.value = v; } catch (e) {}
+  c.addEventListener("change", () => { try { localStorage.setItem("tCouloir", c.value); } catch (e) {} trier(); if (typeof window.rafraichirCarte === "function") window.rafraichirCarte(); }); }
 tTexte.addEventListener("input", trier);
 $("#tMaintenant").addEventListener("click", departMaintenant);
 $("#tEffacer").addEventListener("click", () => { tTexte.value = ""; trier(); tTexte.focus(); });

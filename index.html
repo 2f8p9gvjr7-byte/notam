@@ -104,6 +104,13 @@
           </select>
         </label>
         <label>Altitude max (ft)<input id="tAlt" type="number" inputmode="numeric" step="500" min="500" value="4500"></label>
+        <label class="couloir-notam">Couloir NOTAM <small>(le RTBA est lu dans tout le briefing)</small>
+          <select id="tCouloir">
+            <option value="0">celui du briefing SOFIA</option>
+            <option value="2">2 NM de chaque côté</option><option value="3">3 NM de chaque côté</option>
+            <option value="5">5 NM de chaque côté</option><option value="10">10 NM de chaque côté</option>
+          </select>
+        </label>
       </div>
       </div>
 
@@ -266,7 +273,7 @@
           <li>Ajustez la <b>durée réelle</b> du vol (SOFIA met souvent 12 h).</li>
           <li>Lisez <b>« À lire »</b> : le plus important est en haut (zones R, avertissements W, GNSS, obstacles).</li>
           <li><b>Carte</b> : vérifiez votre trait de nav au milieu des repères.</li>
-          <li><b>🗺 AZBA</b> : les branches RTBA actives pendant votre vol sont dessinées sur la carte (couche <b>AZBA / RTBA</b> dans Couches), d'après le NOTAM SOFIA collé — plus besoin de capture d'écran. Rouge = plancher au sol, bleu = plancher au-dessus du sol, et le reste du réseau RTBA est dessiné en pâle ; touchez une branche pour ses horaires. Si votre couloir de NOTAM est étroit (ex. 5 NM), le NOTAM RTBA peut manquer dans le briefing : faites sur SOFIA un briefing large du jour du vol, « Copier SOFIA », puis touchez le bouton rouge <b>RTBA</b> en haut de l'appli : seul le RTBA est gardé, sans élargir votre couloir ni ajouter de NOTAM. En cas de doute, contrôlez sur la carte AZBA officielle (lien AZBA en haut).</li>
+          <li><b>🗺 AZBA</b> : les branches RTBA actives pendant votre vol sont dessinées sur la carte (couche <b>AZBA / RTBA</b> dans Couches), d'après le NOTAM SOFIA collé — plus besoin de capture d'écran. Rouge = plancher au sol, bleu = plancher au-dessus du sol, et le reste du réseau RTBA est dessiné en pâle ; touchez une branche pour ses horaires. Si votre couloir de NOTAM est étroit (ex. 5 NM), le NOTAM RTBA peut manquer dans le briefing : le plus simple : demandez à SOFIA un grand couloir (30 NM) et réglez « Couloir NOTAM » (5 NM par exemple) dans Votre vol : l'appli lit le RTBA dans tout le briefing et ne garde à lire que les NOTAM proches de la route. En secours, le bouton rouge <b>RTBA</b> colle une copie SOFIA large sans ajouter de NOTAM. En cas de doute, contrôlez sur la carte AZBA officielle (lien AZBA en haut).</li>
         </ol>
       </details>
 

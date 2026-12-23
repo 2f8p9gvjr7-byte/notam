@@ -1474,7 +1474,7 @@
   const demiCouloir = () => (couloirCote ? couloirNm : couloirNm / 2);
   let rayonAd = 0;
   try { rayonAd = +(localStorage.getItem("cRayonAd") || 0); } catch (e) {}
-  const rayonTerrains = () => rayonAd;
+  const rayonTerrains = () => (+((document.getElementById("tCouloir") || {}).value || 0) > 0 ? 0 : rayonAd);   // 4.9.57 : couloir NOTAM = couloir seul
   function sigBriefing() {
     const en = typeof dernierTri !== "undefined" && dernierTri ? dernierTri.entete : null;
     return en && (en.de || en.vers) ? [en.de, en.vers, en.production || en.depart].join("|") : "";
@@ -1496,6 +1496,9 @@
         localStorage.setItem("cReglagesSofia2", sig);
       } catch (e) {}
     }
+    // 4.9.57 — couloir NOTAM choisi dans Briefing : c'est lui qu'on dessine (le briefing SOFIA peut être plus large)
+    const cn = +((document.getElementById("tCouloir") || {}).value || 0);
+    if (cn > 0) { couloirNm = cn; couloirCote = true; }
     if ((!ref || ref.sig !== sig) && pts.length > 1) {   // nouveau briefing : le couloir suit la route du moment
       ref = { sig, pts: pts.map((p) => [p.lat, p.lon]) };
       try { localStorage.setItem("cCouloirRef", JSON.stringify(ref)); } catch (e) {}
@@ -1691,7 +1694,7 @@
       });
       const h = horsCouloir(pts, ref.pts, r, rAd);
       h.morceaux.forEach((m) => L.polyline(m, { color: "#ff6d00", weight: 7, opacity: 0.95, interactive: false }).addTo(ofmCouche));
-      const lib = `Couloir SOFIA ${couloirNm} NM ${couloirCote ? "de chaque côté" : "au total"}${rAd > r ? ` + ${rAd} NM autour des terrains` : ""}`;
+      const lib = `Couloir ${+((document.getElementById("tCouloir") || {}).value || 0) > 0 ? "NOTAM" : "SOFIA"} ${couloirNm} NM ${couloirCote ? "de chaque côté" : "au total"}${rAd > r ? ` + ${rAd} NM autour des terrains` : ""}`;
       ligneCouloir = h.morceaux.length
         ? `<div class="couloir-alerte">⚠ <b>Route hors du couloir</b> sur ${Math.max(1, Math.round(h.horsNm))} NM (jusqu'à ${h.maxEcart.toFixed(1).replace(".", ",")} NM au-delà, en orange). Les NOTAM de ce secteur ne sont peut-être pas dans votre briefing : refaites-le dans SOFIA avec ces points, puis <a href="#" id="couloirRecaler">recalez le couloir</a>.</div>`
         : `<div class="couloir-ok">${lib} : route entièrement dedans ✓</div>`;
@@ -2155,6 +2158,22 @@
   });
   $("#azbaAnnuler").addEventListener("click", () => { $("#azbaImport").hidden = true; });
   window.rafraichirCarte = () => rafraichir();
+  // 4.9.57 — distance (NM) d'un point à la route : tracé au crayon s'il existe, sinon départ → destination du briefing
+  window.distanceRoute = (lat, lon, de, vers) => {
+    let pts = [];
+    try { pts = routePoints().pts; } catch (e) {}
+    if (pts.length < 2 && typeof AERODROMES !== "undefined" && AERODROMES[de] && AERODROMES[vers])
+      pts = [{ lat: AERODROMES[de][0], lon: AERODROMES[de][1] }, { lat: AERODROMES[vers][0], lon: AERODROMES[vers][1] }];
+    if (pts.length < 2) return null;
+    const k = Math.cos((lat * Math.PI) / 180), P = (q) => [(q.lon - lon) * k * 60, (q.lat - lat) * 60];   // NM, plan local
+    let best = Infinity;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [ax, ay] = P(pts[i]), [bx, by] = P(pts[i + 1]), dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+      const t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
+      best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
+    }
+    return best;
+  };
   document.addEventListener("click", (e) => {
     if (e.target && e.target.id === "azbaSepareEffacer") {
       e.preventDefault();

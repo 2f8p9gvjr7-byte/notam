@@ -1,3 +1,11 @@
+# Q-code — version 4.9.57 (23/12/2026)
+
+- **Couloir NOTAM** (Briefing › Votre vol) : celui du briefing SOFIA, ou 2/3/5/10 NM de chaque côté.
+  Un seul briefing SOFIA large (30 NM) suffit : le RTBA est lu dans tout le briefing, les NOTAM
+  hors couloir passent dans « Hors de votre couloir NOTAM » (avec leur distance). Prudence : écarté
+  seulement si tout le cercle de la ligne Q est hors du couloir ; rayon > 50 NM ou sans position →
+  reste à lire. La carte dessine ce couloir. Choix mémorisé.
+
 # Q-code — version 4.9.56 (21/12/2026)
 
 - Bouton RTBA : un briefing ordinaire qui cite « ZONE R… » n'est plus pris pour un texte
