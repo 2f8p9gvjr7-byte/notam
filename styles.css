@@ -705,3 +705,61 @@ header .lien-haut { padding: 6px 8px; }
 .couloir-notam.cn-flash { box-shadow: 0 0 0 3px var(--orange); transition: box-shadow .2s; }
 .cn-astuce { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; margin: 10px 0 4px; padding: 10px 12px; border-radius: 12px; border: 1px solid #f3cf8f; background: #fff8ec; color: #6b4a00; font: 14px system-ui, sans-serif; cursor: pointer; }
 .cn-astuce .ico { width: 18px; height: 18px; flex: none; color: #b86e00; }
+
+/* 4.9.62 — lisibilité et confort, iPhone / Android / PC (aucun changement de fonctionnement) */
+/* Textes secondaires plus lisibles */
+.onglets button { min-height: 44px; }
+.ligne .v small, .details dt, .note, .reglages label, .notam .ou, .notam .extrait,
+.notam .raison, .notam .plus, .notam .deplie dt, .c-item small, .statut-notam .heure,
+footer, .couloir-notam small { font-size: 13.5px; }
+.notam .quand, .aide { font-size: 14.5px; }
+/* Zones tactiles d'au moins 44 px de haut */
+.actions button, .exemples button, .notam .deplie .liens button, .bouton-lien, .lien-haut {
+  min-height: 44px; display: inline-flex; align-items: center;
+}
+/* Saisies à 16 px : l'iPhone ne zoome plus tout seul au toucher du champ */
+.champ textarea.long, .champ textarea.gros-texte, .azba-import textarea, .couloir-reglage select, .ofm-rayon { font-size: 16px; }
+/* Messages de confirmation : passage à la ligne au lieu de déborder */
+.toast { white-space: normal; text-align: center; max-width: calc(100vw - 32px); line-height: 1.35; }
+/* Orange réservé à « actif / à lire / attention » : les titres passent en gris-bleu */
+.groupe h2, details.groupe summary, .details h3, .liste-titre { color: var(--doux); }
+.lecture h2 { color: var(--texte); }
+/* PC : clavier visible, survol seulement quand il y a une souris */
+:focus-visible { outline: 3px solid var(--bleu); outline-offset: 2px; }
+@media (hover: hover) {
+  .notam:hover, .item.cliquable:hover { border-color: var(--bleu); }
+  .onglets button:hover { color: var(--texte); }
+}
+/* Grand écran : on profite de la largeur, le téléphone ne change pas */
+@media (min-width: 900px) {
+  body { max-width: 980px; }
+  .lecture-haut, #lectureContenu { max-width: 980px; }
+}
+
+/* 4.9.63 — suite du confort tactile et des contrastes */
+/* 44 px de haut pour les commandes oubliées */
+.sous-onglets button, .lien-petit-btn, .reglages input, .reglages select, .seg button, .zone-form input,
+.zone-form input[type="date"], .zone-actions button, .zone-ajouter, .zone-ligne button, .couloir-reglage select,
+details.groupe summary, .route-ligne input, .route-ligne button { min-height: 44px; box-sizing: border-box; }
+.bilan-details summary { padding: 12px 0; }
+.champ .effacer, #effacer, .colle-resume .effacer-petit, #routeCrayon, #couchesFermer { min-width: 44px; min-height: 44px; }
+#couchesFermer { align-items: center; justify-content: center; }
+.zone-couleurs { flex-wrap: wrap; } .zone-couleurs .pastille { width: 36px; height: 36px; }
+#ofmCadrer { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; }
+.ofm-boutons a, .leaflet-touch .ofm-boutons a { width: 44px !important; height: 44px !important; }
+.leaflet-control-zoom a, .leaflet-touch .leaflet-control-zoom a { width: 44px; height: 44px; line-height: 44px; }
+/* Petits écrans : l'icône du bouton d'aide reste visible (c'est son seul contenu) */
+.aide-btn { min-width: 44px; justify-content: center; }
+.aide-btn .ico { display: inline-block !important; }
+/* Textes orange ou verts trop pâles sur fond clair */
+h1 { color: #b86200; }
+.sous-onglets button.actif, .zone-etat.warn, .zone-ajouter, .guide code, .zone-periode.bientot { color: #a85400 !important; }
+.zone-etat { color: #1b5e20; }
+#ofmCadrer { color: var(--bleu); }
+.toast { color: #fff; }
+.code .s, .notam .qc .s, .ligne .k.s { color: #b45f00; }
+/* Annuler l'effacement du briefing */
+.annulation { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 20px); z-index: 4001;
+  display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 32px); padding: 6px 8px 6px 18px; border-radius: 16px; background: #1b2536; color: #fff; font-weight: 600; box-shadow: 0 4px 16px rgba(20,30,60,.3); }
+.annulation[hidden] { display: none; }
+.annulation button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--orange); color: #1a1a1a; font: inherit; font-weight: 700; cursor: pointer; }

@@ -3,7 +3,7 @@ var toastTimer = null; // déclaré en tête : toast() peut servir dès le déma
    IMPORTANT : à chaque modification de l'appli, augmenter APP_VERSION ici
    ET VERSION dans sw.js (mêmes valeurs). C'est ce changement qui déclenche
    la mise à jour automatique sur les téléphones. */
-const APP_VERSION = "4.9.61";
+const APP_VERSION = "4.9.63";
 
 const $ = (s) => document.querySelector(s);
 document.getElementById("version").textContent = "Version " + APP_VERSION;
@@ -522,6 +522,26 @@ document.addEventListener("click", (e) => {
   const bloc = document.querySelector("#tResultat .rtba-bloc"); if (bloc) { const h = htmlRTBA(dernierTri && dernierTri.rtba); if (h) bloc.innerHTML = h; }
   const rc = document.getElementById("rtbaCarte"); if (rc) { rc.innerHTML = htmlRTBA(dernierTri && dernierTri.rtba); rc.hidden = !rc.innerHTML; }
 });
+/* 4.9.63 — effacer le briefing : « Annuler » pendant 8 secondes */
+let texteEfface = "", minuterieAnnuler = null;
+function masquerAnnulation() { clearTimeout(minuterieAnnuler); texteEfface = ""; $("#annulation").hidden = true; }
+function effacerBriefing() {
+  const avant = tTexte.value;
+  tTexte.value = ""; trier();
+  if (!avant.trim()) return;
+  texteEfface = avant;
+  $("#toast").classList.remove("visible");
+  $("#annulation").hidden = false;
+  clearTimeout(minuterieAnnuler);
+  minuterieAnnuler = setTimeout(masquerAnnulation, 8000);
+}
+$("#btnAnnuler").addEventListener("click", () => {
+  const t = texteEfface;
+  masquerAnnulation();
+  if (!t) return;
+  tTexte.value = t; trier();
+  if (window.majCarte && document.getElementById("tab-carte").classList.contains("actif")) window.majCarte();
+});
 function trier() {
   try { trierInterne(); if (typeof majPliage === "function") majPliage(); }
   catch (err) {
@@ -538,7 +558,9 @@ function trierInterne() {
     localStorage.setItem("tTexte", texte);
     localStorage.setItem("tDep", tDep.value);
   } catch (e) {}
-  if (!texte.trim()) { zone.innerHTML = ""; return; }
+  // 4.9.63 : briefing effacé = plus de NOTAM non plus sur la carte (avant : ceux du briefing effacé y restaient)
+  if (!texte.trim()) { zone.innerHTML = ""; listeTriee = []; dernierTri = null; entete = null; return; }
+  masquerAnnulation();
   const dep = new Date(tDep.value).getTime();
   const dur = +tDur.value, alt = +tAlt.value || 99999;
   if (isNaN(dep)) { zone.innerHTML = `<div class="erreur">${entete ? "Indiquez l'heure de départ." : "Heure de départ introuvable dans le texte collé : touchez « Départ maintenant » ou réglez-la ci-dessus. Si le problème revient, vérifiez que vous avez copié la page du briefing (liste des NOTAM) et pas le formulaire."}</div>`; return; }
@@ -637,7 +659,7 @@ tAlt.addEventListener("input", trier);
   c.addEventListener("change", () => { try { localStorage.setItem("tCouloir", c.value); } catch (e) {} trier(); if (typeof window.rafraichirCarte === "function") window.rafraichirCarte(); }); }
 tTexte.addEventListener("input", trier);
 $("#tMaintenant").addEventListener("click", departMaintenant);
-$("#tEffacer").addEventListener("click", () => { tTexte.value = ""; trier(); tTexte.focus(); });
+$("#tEffacer").addEventListener("click", effacerBriefing);
 // 4.9.40 — texte collé replié : une ligne « Briefing collé · N NOTAM », le texte reste consultable
 let texteDeplie = false;
 function majPliage() {
@@ -650,7 +672,7 @@ function majPliage() {
   $("#tVoirTexte").textContent = texteDeplie ? "Masquer le texte" : "Voir le texte";
 }
 $("#tVoirTexte").addEventListener("click", () => { texteDeplie = !texteDeplie; majPliage(); });
-$("#tEffacer2").addEventListener("click", () => { tTexte.value = ""; trier(); });
+$("#tEffacer2").addEventListener("click", effacerBriefing);
 $("#tColler").addEventListener("click", async () => {
   try {
     const t = await navigator.clipboard.readText();

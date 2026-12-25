@@ -1,3 +1,21 @@
+# Q-code — version 4.9.63 (25/12/2026)
+
+- Effacer le briefing (✕) : bouton « Annuler » pendant 8 secondes, croix agrandie.
+- Briefing effacé : ses NOTAM disparaissent aussi de la carte.
+- Onglets Briefing / Carte / Outils : texte revenu à 15 px (13 px en 4.9.62).
+- Boutons, champs et sous-onglets oubliés par la 4.9.62 : 44 px de haut.
+- Petits écrans (380 px ou moins) : l'icône du bouton d'aide est de nouveau visible.
+- Textes orange et verts trop pâles foncés ; messages en blanc sur vert.
+
+# Q-code — version 4.9.62 (25/12/2026)
+
+Design, sans changement de fonctionnement ni de données :
+- Lisibilité : textes secondaires et onglets agrandis, boutons d'au moins 44 px de haut.
+- Saisies à 16 px : l'iPhone ne zoome plus tout seul au toucher du champ de collage.
+- Messages de confirmation sur plusieurs lignes au lieu de déborder sur petit écran.
+- Orange réservé à « actif / à lire / attention » : les titres passent en gris-bleu.
+- PC : largeur portée à 980 px sur grand écran, contour visible au clavier, survol à la souris.
+
 # Q-code — version 4.9.61 (23/12/2026)
 
 - **Mes zones : Sauvegarder / Restaurer** (fichier .json). La restauration ajoute les zones manquantes,
