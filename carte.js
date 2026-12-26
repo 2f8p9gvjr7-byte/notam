@@ -373,7 +373,7 @@
     return geoCache[k];
   }
   function popupZone(z) {
-    return `<div class="ofm-pop"><b>${esc(z.nom || "Zone")}</b>${z.bas || z.haut ? `<br><small>${esc(z.bas || "?")} → ${esc(z.haut || "?")}</small>` : ""}${z.note ? `<div class="ofm-e">${esc(z.note)}</div>` : ""}${z.ref || z.fin ? `<small>${esc(z.ref || "")}${z.ref && z.fin ? " · " : ""}${z.fin ? "jusqu'au " + jourZ(z.fin) : ""}</small><br>` : ""}<small class="ofm-approx">Zone ajoutée par vous (Mes zones).</small></div>`;
+    return `<div class="ofm-pop"><b>${esc(z.nom || "Zone")}</b>${z.bas || z.haut ? `<br><small>${esc(z.bas || "?")} → ${esc(z.haut || "?")}</small>` : ""}${z.note ? `<div class="ofm-e">${esc(z.note)}</div>` : ""}${z.ref || z.fin ? `<small>${esc(z.ref || "")}${z.ref && z.fin ? " · " : ""}${z.fin ? "jusqu'au " + jourZ(z.fin) : ""}</small><br>` : ""}${supAlerte(z) ? `<small><b>⚠ ${supAlerte(z)}</b> : à vérifier.</small><br>` : ""}<small class="ofm-approx">Zone ajoutée par vous (Mes zones).</small></div>`;
   }
   /* Dessin sur la carte OFM */
   function zonesOFM() {
@@ -385,7 +385,7 @@
       if (g.pts.length < 3) return;
       const pol = L.polygon(g.pts.map((p) => [p.lat, p.lon]), { color: z.couleur, weight: 2.5, dashArray: "8 5", fillColor: z.couleur, fillOpacity: 0.12, interactive: !editionRoute && !dessinZone });
       pol.bindPopup(popupZone(z), { maxWidth: 260 }).addTo(ofmCouche);
-      if (z.nom) L.marker(pol.getBounds().getCenter(), { icon: L.divIcon({ className: "", html: `<span class="zone-nom" style="color:${z.couleur}">${esc(z.nom)}</span>`, iconSize: null, iconAnchor: [0, 0] }), interactive: false }).addTo(ofmCouche);
+      if (z.nom) L.marker(pol.getBounds().getCenter(), { icon: L.divIcon({ className: "", html: `<span class="zone-nom" style="color:${z.couleur}">${esc(nomCarte(z))}</span>`, iconSize: null, iconAnchor: [0, 0] }), interactive: false }).addTo(ofmCouche);
     });
     if (enCours) {
       const g = geometrieZone(enCours.texte);
@@ -407,7 +407,7 @@
       if (z.nom) {
         const cx = p.reduce((s, q) => s + q.x, 0) / p.length, cy = p.reduce((s, q) => s + q.y, 0) / p.length;
         const t = el("text", { x: cx, y: cy, "text-anchor": "middle", "font-size": T.police * 0.85, "font-weight": "700", "font-family": "Helvetica, Arial, sans-serif", fill: z.couleur, stroke: "#fff", "stroke-width": T.trait * 0.8, "paint-order": "stroke", "pointer-events": "none" }, svg);
-        t.textContent = z.nom;
+        t.textContent = nomCarte(z);
       }
     });
   }
@@ -420,10 +420,166 @@
       if (z.nom) {
         const cx = p.reduce((s, q) => s + q.x, 0) / p.length, cy = p.reduce((s, q) => s + q.y, 0) / p.length;
         ctx.font = `bold ${T.police * 0.85}px Helvetica, Arial, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.lineWidth = T.trait * 0.8; ctx.strokeStyle = "#fff"; ctx.strokeText(z.nom, cx, cy); ctx.fillStyle = z.couleur; ctx.fillText(z.nom, cx, cy);
+        ctx.lineWidth = T.trait * 0.8; ctx.strokeStyle = "#fff"; ctx.strokeText(nomCarte(z), cx, cy); ctx.fillStyle = z.couleur; ctx.fillText(nomCarte(z), cx, cy);
       }
       ctx.restore();
     });
+  }
+
+  /* ---------- 4.9.64 — Vérifier les SUP ----------
+     La liste du SIA est collée par l'utilisateur ; rien ne part de l'appareil. L'appli signale, l'utilisateur décide :
+     aucune zone n'est masquée, supprimée, créée ni modifiée sans son accord. */
+  const URL_SUP = "https://www.sia.aviation-civile.gouv.fr/documents/supaip/aip/id/6";
+  const TYPES_SUP = ["ZRT", "ZDT", "TRA", "RMZ", "Autres"], LIEUX_SUP = "Chaumont, Nancy, Ochey, Belfort, Colmar, Metz, Saint-Dizier, Chenevières";
+  let supRef = null;               // dernière liste COMPLÈTE vérifiée (mémorisée) : sert aux alertes de la carte
+  let supVue = null;               // liste incomplète qui vient d'être collée (affichée, jamais mémorisée)
+  let supOuvert = false, supTypes = ["ZRT", "ZDT", "TRA", "RMZ"], supLieux = LIEUX_SUP;
+  try {
+    const s = JSON.parse(localStorage.getItem("cSup") || "null");
+    if (s && Array.isArray(s.sups) && s.sups.length && s.maj) supRef = Object.assign({ illisibles: [], motifs: [], complet: true }, s);
+    const t = JSON.parse(localStorage.getItem("cSupTypes") || "null"); if (Array.isArray(t)) supTypes = t.filter((x) => TYPES_SUP.includes(x));
+    const l = localStorage.getItem("cSupLieux"); if (l !== null) supLieux = l;
+  } catch (e) {}
+  const auj = () => { const d = new Date(), p = (v) => String(v).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
+  const supAlerte = (z) => (supRef && etatSupZone(z, supRef).cle === "absent" ? `SUP ${nomSup(numeroSup(z.ref))} absent de la liste SIA du ${frSup(supRef.maj)}` : "");
+  const nomCarte = (z) => (z.nom ? (supAlerte(z) ? "⚠ " : "") + z.nom : "");
+  const pdfSup = (s) => (/^\d{1,12}$/.test(s.pdf || "") ? `https://www.sia.aviation-civile.gouv.fr/documents/download/f/d/${s.pdf}/` : "");
+  /* --- lecture automatique (4.9.65) : /api/supaip, fonction du même site --- */
+  let supAuto = { essai: 0, ok: 0, erreur: "" }, supVus = [], supEnCours = false;
+  try { supAuto = Object.assign(supAuto, JSON.parse(localStorage.getItem("cSupAuto") || "{}")); const v = JSON.parse(localStorage.getItem("cSupVus") || "[]"); if (Array.isArray(v)) supVus = v; } catch (e) {}
+  async function lireSupAuto(force) {
+    if (supEnCours || (!force && (!navigator.onLine || Date.now() - supAuto.ok < 6 * 3600000 || Date.now() - supAuto.essai < 30 * 60000))) return;
+    supEnCours = true; supAuto.essai = Date.now(); supAuto.erreur = "";
+    const stop = new AbortController(), min = setTimeout(() => stop.abort(), 40000);
+    try {
+      const r = await fetch("/api/supaip", { cache: "no-store", credentials: "omit", signal: stop.signal });
+      const d = /json/.test(r.headers.get("content-type") || "") ? await r.json() : null;
+      if (!r.ok || !d || d.type !== "qcode-supaip") throw new Error(r.status === 404 || !d ? "fonction api/supaip.js absente du site" : d.erreur || "réponse " + r.status);
+      const lu = lireListeSUP(d.texte, supRef, auj());
+      if (lu.erreur) throw new Error(lu.erreur);
+      if (!lu.complet) throw new Error("liste incomplète : " + lu.motifs.join(" ; "));
+      lu.sups.forEach((s) => { const p = d.pdf && d.pdf[cleSup(s.num, s.an)]; if (/^\d{1,12}$/.test(p || "")) s.pdf = String(p); });
+      lu.verifie = Date.parse(d.lu) || Date.now();
+      memoriserSup(lu); supAuto.ok = Date.now();
+      if (force) toast(`Liste SIA du ${frSup(lu.maj)} : ${lu.nb} SUP lus`, 3500);
+    } catch (e) {
+      supAuto.erreur = e.name === "AbortError" ? "pas de réponse" : e instanceof TypeError ? "pas de réseau" : String(e.message || e).slice(0, 200);
+      if (force) toast("Lecture impossible : " + supAuto.erreur, 5000);
+    }
+    clearTimeout(min); supEnCours = false;
+    try { localStorage.setItem("cSupAuto", JSON.stringify(supAuto)); } catch (e) {}
+    afficherNotifSup();
+    // ne pas effacer une saisie en cours (formulaire de zone, lieux, collage)
+    const f = document.activeElement, saisie = zoneEditee || (f && /^(TEXTAREA|INPUT)$/.test(f.tagName) && f.closest("#zonesPanneau"));
+    if (!saisie) { afficherZones(); if (!editionRoute && document.getElementById("tab-carte").classList.contains("actif")) rafraichir(); }
+  }
+  /* Une ligne dans Briefing, seulement s'il y a quelque chose à savoir */
+  function afficherNotifSup() {
+    const b = document.getElementById("supNotif"); if (!b) return;
+    const n = nouveautesSup(supRef, zones, supTypes, lireLieux(supLieux), supVus, auj()), ouvert = !!b.querySelector("details[open]");
+    const panne = supAuto.ok && Date.now() - supAuto.ok > 8 * 86400000 ? `<p class="sup-panne">⚠ Liste des SUP non relue depuis le ${new Date(supAuto.ok).toLocaleDateString("fr-FR")}.</p>` : "";
+    b.innerHTML = !n.length ? panne : `${panne}<details class="sup-notif"${ouvert ? " open" : ""}><summary>SUP AIP : ${n.length} information${n.length > 1 ? "s" : ""} à voir</summary>
+      ${n.map((x) => `<div class="sup-n">${x.sup && pdfSup(x.sup) ? `<a href="${pdfSup(x.sup)}" target="_blank" rel="noopener">${esc(x.txt)}</a>` : esc(x.txt)}</div>`).join("")}
+      <p class="note">${supRef ? `Source : SIA, liste mise à jour le ${frSup(supRef.maj)}. ` : ""}En vigueur ne veut pas dire active : le briefing SOFIA fait foi.</p>
+      <div class="zone-actions"><button id="supVu" class="principal">C'est vu</button><button id="supVoir">Mes zones</button></div></details>`;
+    if (!n.length) return;
+    $("#supVu").addEventListener("click", () => { supVus = supVus.concat(n.map((x) => x.cle)).slice(-1000); try { localStorage.setItem("cSupVus", JSON.stringify(supVus)); } catch (e) {} afficherNotifSup(); });
+    $("#supVoir").addEventListener("click", () => { supOuvert = true; if (typeof ouvrirOnglet === "function") ouvrirOnglet("carte"); if (!zoneEditee) afficherZones(); const z = document.getElementById("zonesBloc"); z.open = true; z.scrollIntoView({ block: "start" }); });
+  }
+  function memoriserSup(lu) {
+    // « nouveau » = jamais vu dans une liste précédente ; relire la même liste garde les mêmes repères
+    if (supRef && supRef.maj === lu.maj) lu.connus = supRef.connus || null;
+    else lu.connus = supRef ? [...new Set((supRef.connus || []).concat(supRef.sups.map((s) => cleSup(s.num, s.an))))].sort((a, b) => b - a).slice(0, 1500) : null;
+    if (supRef) lu.sups.forEach((s) => { const a = supRef.sups.find((x) => x.num === s.num && x.an === s.an); if (!s.pdf && a && a.pdf) s.pdf = a.pdf; });
+    supRef = lu; supVue = null;
+    try { localStorage.setItem("cSup", JSON.stringify(lu)); return true; } catch (e) { return false; }
+  }
+  function analyserSup(texte) {
+    const lu = lireListeSUP(texte, supRef, auj());
+    if (lu.erreur) { toast(lu.erreur, 6000); return; }
+    lu.verifie = Date.now();
+    if (lu.complet) {
+      if (!memoriserSup(lu)) toast("Liste vérifiée, mais non mémorisée : mémoire pleine.", 5000);
+    } else supVue = lu;
+    afficherZones(); rafraichir();
+    toast(lu.complet ? `Liste SIA du ${frSup(lu.maj)} : ${lu.nb} SUP lus` : "Liste incomplète : aucun SUP ne sera déclaré absent", 4500);
+    const r = document.getElementById("supResultat"); if (r) r.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+  function appliquerSup(z, sup, avecRef) {
+    const lig = [["Début", z.debut, sup.debut], ["Fin", z.fin, sup.fin]].filter(([, a, b]) => (a || "") !== b).map(([n, a, b]) => `${n} : ${frSup(a)} → ${frSup(b)}`);
+    const ref = `SUP AIP ${String(sup.num).padStart(3, "0")}/${String(sup.an).slice(2)}`;
+    if (avecRef) lig.unshift(`Référence : ${z.ref || "non renseignée"} → ${ref}`);
+    const essai = Object.assign({}, z, { debut: sup.debut, fin: sup.fin });
+    const cache = horsPeriode(essai) && !horsPeriode(z) ? "\n\nAttention : avec ces dates, la zone ne sera pas affichée pour le vol réglé dans Briefing." : "";
+    if (!confirm(`${z.nom || "Zone"}\n${avecRef ? "SUP " + nomSup(sup) + " : " + sup.titre + "\n" : ""}\n${lig.join("\n")}${cache}\n\nAppliquer ?`)) return;
+    const avant = zones, copie = Object.assign(essai, avecRef ? { ref } : {});
+    zones = zones.map((x) => (x.id === z.id ? copie : x));
+    try { localStorage.setItem("cZones", JSON.stringify(zones)); } catch (e) { zones = avant; toast("Non appliqué : mémoire de l'appareil pleine.", 5000); return; }
+    afficherZones(); rafraichir(); toast(`${z.nom || "Zone"} : modification appliquée ✓`, 2500);
+  }
+  function htmlSupZone(z, L) {
+    const e = etatSupZone(z, L), nom = `<b>${esc(z.nom || "Zone")}</b>`, num = e.n ? `SUP ${nomSup(e.n)}` : "";
+    const fini = z.fin && z.fin < auj();
+    if (e.cle === "ok") return `<div class="sup-l ok">✓ ${nom} · ${num} : dates conformes, jusqu'au ${frSup(e.sup.fin)}</div>`;
+    if (e.cle === "ecart") return `<div class="sup-l ecart">≠ ${nom} · ${num} : dates différentes${e.ecarts.map((x) => `<br>${x.nom} : ${frSup(x.avant)} (votre zone) → <b>${frSup(x.apres)}</b> (SIA)`).join("")}<br><button data-sup="dates" data-id="${esc(z.id)}">Appliquer les dates du SIA…</button></div>`;
+    if (e.cle === "absent") return `<div class="sup-l absent">⚠ ${nom} · ${num} <b>absent de la liste</b> : ${fini ? `cohérent avec votre date de fin (${frSup(z.fin)}).` : "terminé, annulé ou remplacé ? La zone n'est pas masquée pour autant : vérifiez, puis décidez."}</div>`;
+    if (e.cle === "inconnu") return `<div class="sup-l doute">? ${nom} · ${num} : ${esc(e.motif)}. Aucune conclusion.</div>`;
+    return `<div class="sup-l doute">? ${nom} : pas de n° de SUP dans la référence, vérification impossible.${e.candidats.map((s, i) => `<br>Peut-être ${nomSup(s)} : ${esc(s.titre)}<br><button data-sup="ref" data-id="${esc(z.id)}" data-i="${i}">C'est ce SUP…</button>`).join("") || "<br>Ajoutez-le avec le crayon."}</div>`;
+  }
+  function htmlSupNouveaux(L) {
+    const r = supHorsZones(L, zones, L.complet ? L.connus : supRef ? supRef.sups.map((s) => cleSup(s.num, s.an)) : null, supTypes, lireLieux(supLieux), auj());
+    const ligne = (s) => `<div class="sup-n">${s.nouveau ? `<span class="sup-neuf">nouveau</span> ` : ""}<b>${pdfSup(s) ? `<a href="${pdfSup(s)}" target="_blank" rel="noopener">${nomSup(s)}</a>` : nomSup(s)}</b> · ${s.types.join(" + ")} · du ${frSup(s.debut)} au ${frSup(s.fin)}<br>${esc(s.titre)}</div>`;
+    return `<p class="sup-t">${r.proches.length} SUP cite${r.proches.length > 1 ? "nt" : ""} vos lieux et ne ${r.proches.length > 1 ? "sont" : "figure"} pas dans Mes zones</p>${r.proches.map(ligne).join("")}
+      ${r.autres.length ? `<details class="sup-autres"><summary>${r.autres.length} autre${r.autres.length > 1 ? "s" : ""} de ces types, sans vos lieux dans le titre${r.autres.some((s) => s.nouveau) ? ` (${r.autres.filter((s) => s.nouveau).length} nouveau${r.autres.filter((s) => s.nouveau).length > 1 ? "x" : ""})` : ""}</summary>${r.autres.map(ligne).join("")}</details>` : ""}
+      <p class="note">Le tri se fait sur le titre : une zone peut toucher votre route sans que son titre cite un de vos lieux. En vigueur ne veut pas dire active : lisez le SUP et les NOTAM. Aucune zone n'est créée. PDF à ouvrir depuis la <a href="${URL_SUP}" target="_blank" rel="noopener">liste du SIA</a>.</p>`;
+  }
+  function htmlSup() {
+    const L = supVue || supRef, age = L && L.maj ? Math.round((new Date(auj()) - new Date(L.maj)) / 86400000) : 0;
+    return `<div class="sup-bloc">
+      <p class="sup-t">Vérifier les SUP</p>
+      <p class="note">${supAuto.ok ? `Lecture automatique : réussie le ${new Date(supAuto.ok).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}.` : "Lecture automatique : pas encore réussie."}${supAuto.erreur ? ` Dernier essai : ${esc(supAuto.erreur)}.` : ""}</p>
+      <div class="zone-actions"><button id="supMaintenant" class="principal">Vérifier maintenant</button><button id="supFermer">Fermer</button></div>
+      <details class="sup-autres"${supVue ? " open" : ""}><summary>Secours : coller la liste à la main</summary>
+      <ol class="sup-etapes"><li><a href="${URL_SUP}" target="_blank" rel="noopener">Ouvrez la liste du SIA</a>, sans utiliser ses filtres.</li><li>Sélectionnez <b>toute la page</b> et copiez (PC : Ctrl+A puis Ctrl+C ; téléphone : appui long sur un texte → Tout sélectionner → Copier).</li><li>Revenez ici et collez.</li></ol>
+      <div class="zone-actions"><button id="supColler">Coller la liste</button></div>
+      <textarea id="supTexte" rows="2" spellcheck="false" placeholder="ou collez ici"></textarea></details>
+      <div id="supResultat">${!L ? "" : `
+        <p class="sup-source">Source : <a href="${URL_SUP}" target="_blank" rel="noopener">SIA, liste des SUP AIP Métropole</a>, mise à jour le <b>${L.maj ? frSup(L.maj) : "date inconnue"}</b> · ${L.nb} SUP lus · vérifiée ici le ${new Date(L.verifie).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}</p>
+        ${L.complet ? "" : `<div class="sup-l absent">⚠ <b>Liste incomplète</b> : ${esc(L.motifs.join(" ; "))}. Aucun SUP n'est déclaré absent ; seul ce qui a été trouvé est signalé.${supRef ? ` La vérification complète du ${frSup(supRef.maj)} reste en mémoire.` : ""}</div>`}
+        ${L.illisibles.length ? `<div class="sup-l doute">? ${L.illisibles.length} ligne${L.illisibles.length > 1 ? "s" : ""} aux dates illisibles : ${L.illisibles.slice(0, 8).map((k) => nomSup({ num: k % 1000, an: Math.floor(k / 1000) })).join(", ")}${L.illisibles.length > 8 ? "…" : ""}</div>` : ""}
+        ${age > 8 ? `<div class="sup-l ecart">Cette liste a ${age} jours : le SIA la met à jour chaque semaine, recopiez-la avant le vol.</div>` : ""}
+        <p class="sup-t">Mes zones</p>${zones.length ? zones.map((z) => htmlSupZone(z, L)).join("") : `<p class="note">Aucune zone enregistrée.</p>`}
+        <p class="sup-t">Autres SUP</p>
+        <div class="sup-types">${TYPES_SUP.map((t) => `<button data-type="${t}" aria-pressed="${supTypes.includes(t)}" class="${supTypes.includes(t) ? "on" : ""}">${t}</button>`).join("")}</div>
+        <label class="sup-lieux">Lieux, séparés par des virgules<textarea id="supLieux" rows="3" spellcheck="false">${esc(supLieux)}</textarea></label>
+        <div id="supNouveaux">${htmlSupNouveaux(L)}</div>`}</div>
+    </div>`;
+  }
+  function brancherSup(p) {
+    const L = supVue || supRef;
+    $("#supFermer").addEventListener("click", () => { supOuvert = false; supVue = null; afficherZones(); });
+    $("#supMaintenant").addEventListener("click", (e) => { e.target.disabled = true; e.target.textContent = "Lecture…"; lireSupAuto(true).then(() => { if (e.target.isConnected) { e.target.disabled = false; e.target.textContent = "Vérifier maintenant"; } }); });
+    $("#supColler").addEventListener("click", async () => {
+      let t = "";
+      try { t = await navigator.clipboard.readText(); } catch (e) { toast("Collez dans la case juste en dessous (appui long → Coller)", 4500); $("#supTexte").focus(); return; }
+      if (t.trim()) analyserSup(t); else toast("Rien à coller : copiez d'abord la liste du SIA", 4000);
+    });
+    $("#supTexte").addEventListener("input", (e) => { if (e.target.value.trim().length > 40) analyserSup(e.target.value); });
+    if (!L) return;
+    p.querySelectorAll("[data-sup]").forEach((b) => b.addEventListener("click", () => {
+      const z = zones.find((x) => x.id === b.dataset.id); if (!z) return;
+      const e = etatSupZone(z, L);
+      if (b.dataset.sup === "dates" && e.sup) appliquerSup(z, e.sup, false);
+      if (b.dataset.sup === "ref" && e.candidats && e.candidats[+b.dataset.i]) appliquerSup(z, e.candidats[+b.dataset.i], true);
+    }));
+    const refaire = () => { $("#supNouveaux").innerHTML = htmlSupNouveaux(L); afficherNotifSup(); };
+    p.querySelectorAll("[data-type]").forEach((b) => b.addEventListener("click", () => {
+      const t = b.dataset.type; supTypes = supTypes.includes(t) ? supTypes.filter((x) => x !== t) : supTypes.concat(t);
+      b.classList.toggle("on", supTypes.includes(t)); b.setAttribute("aria-pressed", supTypes.includes(t));
+      try { localStorage.setItem("cSupTypes", JSON.stringify(supTypes)); } catch (e) {}
+      refaire();
+    }));
+    $("#supLieux").addEventListener("input", (e) => { supLieux = e.target.value; try { localStorage.setItem("cSupLieux", supLieux); } catch (x) {} refaire(); });
   }
 
   /* Panneau « Mes zones » */
@@ -434,6 +590,7 @@
   function afficherZones() {
     const p = document.getElementById("zonesPanneau");
     if (!p) return;
+    afficherNotifSup();
     const nbExp = zones.filter((z) => etatPeriode(z).cle === "expiree").length;
     document.getElementById("zonesNb").innerHTML = nbExp ? `<span class="pastille-nb alerte">⚠ ${nbExp} SUP terminé${nbExp > 1 ? "s" : ""}</span>` : zones.length ? `<span class="pastille-nb">${zones.filter((z) => z.visible !== false && !horsPeriode(z)).length}/${zones.length}</span>` : "";
     const zn = document.getElementById("zonesNoms");
@@ -482,14 +639,16 @@
     }
     p.innerHTML = (zones.length ? zones.map((z) => `<div class="zone-ligne${z.visible === false || horsPeriode(z) ? " cachee" : ""}" data-id="${z.id}">
         <span class="pastille" style="background:${z.couleur}"></span>
-        <div class="zone-txt"><b>${esc(z.nom || "Zone")}</b>${z.bas || z.haut ? ` <small>${esc(z.bas || "?")} → ${esc(z.haut || "?")}</small>` : ""}${z.note ? `<br><small>${esc(z.note)}</small>` : ""}${(() => { const e = etatPeriode(z); return e.txt || z.ref ? `<br><small class="zone-periode ${e.cle}">${z.ref ? esc(z.ref) + (e.txt ? " · " : "") : ""}${esc(e.txt)}</small>` : ""; })()}</div>
+        <div class="zone-txt"><b>${esc(z.nom || "Zone")}</b>${z.bas || z.haut ? ` <small>${esc(z.bas || "?")} → ${esc(z.haut || "?")}</small>` : ""}${z.note ? `<br><small>${esc(z.note)}</small>` : ""}${(() => { const e = etatPeriode(z); return e.txt || z.ref ? `<br><small class="zone-periode ${e.cle}">${z.ref ? esc(z.ref) + (e.txt ? " · " : "") : ""}${esc(e.txt)}</small>` : ""; })()}${supAlerte(z) ? `<br><small class="zone-alerte">⚠ ${supAlerte(z)}</small>` : ""}</div>
         <button data-act="voir" title="Centrer">${ICO("cible")}</button>
         <button data-act="masquer" title="Afficher / masquer">${ICO(z.visible === false ? "oeil-non" : "oeil")}</button>
         <button data-act="modifier" title="Modifier">${ICO("crayon")}</button>
         <button data-act="suppr" title="Supprimer">${ICO("poubelle")}</button>
       </div>`).join("") : `<p class="note">Aucune zone. Ajoutez par exemple une ZRT d'un SUP AIP : elle s'affichera sur la carte OFM et sur vos captures calées.</p>`)
       + `<button id="zAjouter" class="zone-ajouter">＋ Ajouter une zone</button>
-        <div class="zone-actions zone-sauv">${zones.length ? `<button id="zSauver">Sauvegarder</button>` : ""}<button id="zRestaurer">Restaurer</button></div>`;
+        <div class="zone-actions zone-sauv">${zones.length ? `<button id="zSauver">Sauvegarder</button>` : ""}<button id="zRestaurer">Restaurer</button></div>
+        ${supOuvert ? htmlSup() : `<button id="zSup" class="zone-sup">Vérifier les SUP${supRef ? ` <small>liste SIA du ${frSup(supRef.maj)}</small>` : ""}</button>`}`;
+    if (supOuvert) brancherSup(p); else $("#zSup").addEventListener("click", () => { supOuvert = true; afficherZones(); });
     if ($("#zSauver")) $("#zSauver").addEventListener("click", sauvegarderZones);
     $("#zRestaurer").addEventListener("click", () => $("#zonesFichier").click());
     $("#zAjouter").addEventListener("click", () => { zoneEditee = "nouvelle"; afficherZones(); });
@@ -2281,6 +2440,10 @@
   $("#modeCapture").classList.toggle("actif", mode === "capture");
   afficherZones();
   majNiveaux();
+  // 4.9.65 — liste des SUP : au démarrage, au retour dans l'appli et au retour du réseau
+  setTimeout(() => lireSupAuto(false), 1500);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) lireSupAuto(false); });
+  window.addEventListener("online", () => lireSupAuto(false));
   // 4.9.60 — le premier tri (app.js) se fait avant que la carte soit chargée : on le refait avec la route
   if (tTexte.value.trim()) trier();
   lireImage().then((b) => { if (b) chargerBlob(b, false); else rafraichir(); });

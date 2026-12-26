@@ -1,3 +1,26 @@
+# Q-code — version 4.9.65 (26/12/2026)
+
+**SUP AIP : lecture automatique.** Nouveau fichier `api/supaip.js` (fonction Vercel), à publier avec le reste.
+- À l'ouverture avec du réseau, au plus toutes les 6 h, l'appli lit la liste des SUP AIP Métropole du SIA.
+- Une ligne apparaît dans Briefing seulement s'il y a du nouveau : fin proche d'un SUP, dates modifiées,
+  SUP absent, SUP citant vos lieux. « C'est vu » la fait disparaître jusqu'à la prochaine nouveauté.
+- Lien direct vers le PDF de chaque SUP. Les règles de la 4.9.64 ne changent pas : rien n'est modifié sans accord.
+- Lecture impossible : la dernière liste complète reste utilisée ; avertissement au bout de 8 jours.
+- Vos zones ne quittent pas l'appareil. Collage à la main conservé en secours.
+
+# Q-code — version 4.9.64 (26/12/2026)
+
+**Mes zones : « Vérifier les SUP »**, par collage de la liste des SUP AIP Métropole du SIA. Tout reste sur l'appareil.
+- Lit le numéro, le titre, les dates de validité de chaque SUP et la date de mise à jour de la liste.
+- SUP absent de la liste : zone laissée en place, avec ⚠ dans la liste et sur la carte. Ni masquage ni suppression.
+- Dates différentes : écart affiché, appliqué seulement après confirmation.
+- Liste incomplète (moins de 70 SUP, date de mise à jour introuvable, liste plus ancienne ou bien plus courte que la
+  précédente) : rien n'est déclaré absent, et la dernière vérification complète est conservée.
+- Copie coupée avant le bas de la page : pas de conclusion pour les SUP plus anciens que le dernier lu.
+- Zone sans numéro de SUP : l'appli propose les SUP dont le titre cite son nom, à confirmer.
+- Autres SUP signalés par type et par lieux modifiables ; aucune zone créée.
+- Limite : les cases IFR / VFR / AIRAC de la page du SIA ne se copient pas, elles ne peuvent pas servir de filtre.
+
 # Q-code — version 4.9.63 (25/12/2026)
 
 - Effacer le briefing (✕) : bouton « Annuler » pendant 8 secondes, croix agrandie.

@@ -1202,4 +1202,119 @@ function comparerZones(actuelles, lues) {
   return res;
 }
 
-if (typeof module !== "undefined") module.exports = { lireSauvegardeZones, comparerZones, appliquerCouloir, distancePointRoute, lireRTBA, lireRTBATexte, separerRTBA, rtbaDuBriefing, estRTBA, decoder, rechercher, chercherLexique, estNotamComplet, lireChamps, evaluerNotam, lireLimite, soleil, trierBriefing, decouperBriefing, plagesEntre, lireEntetePIB, SUJETS, ETATS, FAMILLES, LEXIQUE };
+/* 4.9.64 — « Vérifier les SUP » : lecture de la page « Liste des SUP AIP METROPOLE » du SIA, collée en texte.
+   Règle : au moindre doute sur la liste, on ne conclut jamais qu'un SUP est absent. */
+const SUP_MINI = 70;                       // la liste en compte une centaine ; en dessous, la copie est partielle
+const normSup = (t) => String(t || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
+const cleSup = (num, an) => an * 1000 + num;
+const nomSup = (s) => String(s.num).padStart(3, "0") + "/" + s.an;
+const frSup = (iso) => (iso ? iso.split("-").reverse().join("/") : "non renseigné");
+function jourSup(a, m, j) {                 // date ISO, ou "" si elle n'existe pas au calendrier
+  const d = new Date(Date.UTC(+a, +m - 1, +j));
+  return d.getUTCFullYear() === +a && d.getUTCMonth() === +m - 1 && d.getUTCDate() === +j ? d.toISOString().slice(0, 10) : "";
+}
+/* ref = dernière liste complète vérifiée ({ maj, nb }) ou null ; aujourdhui = "AAAA-MM-JJ" */
+function lireListeSUP(texte, ref, aujourdhui) {
+  const T = String(texte || "").slice(0, 2000000).normalize("NFC").replace(/[\u00a0\u202f\u2009]/g, " ").replace(/<\/?p>/gi, " ").replace(/\\'/g, "'");
+  const titre = T.match(/liste des sup aip\s+([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ\-]*)/i);
+  if (titre && normSup(titre[1]) !== "METROPOLE") return { erreur: `Ce n'est pas la liste Métropole, mais « ${titre[1]} ».` };
+  const tetes = [], re = /(^|[^\d\/])(\d{1,3})\s*\/\s*(20\d{2})\s*[-–—]\s/g;
+  let m;
+  while ((m = re.exec(T))) tetes.push({ a: m.index + m[1].length, b: re.lastIndex, num: +m[2], an: +m[3] });
+  const par = new Map(), illisibles = new Set();
+  let finLignes = 0;
+  tetes.forEach((t, i) => {
+    const bloc = T.slice(t.b, i + 1 < tetes.length ? tetes[i + 1].a : T.length), k = cleSup(t.num, t.an);
+    const v = bloc.match(/Valide\s+du\s+(\d{4})-(\d{2})-(\d{2})\s+au\s+(\d{4})-(\d{2})-(\d{2})/i);
+    const debut = v && jourSup(v[1], v[2], v[3]), fin = v && jourSup(v[4], v[5], v[6]);
+    if (!debut || !fin || debut > fin) { illisibles.add(k); return; }
+    finLignes = t.b + v.index + v[0].length;
+    const s = { num: t.num, an: t.an, titre: bloc.slice(0, v.index).replace(/[\ue000-\uf8ff]/g, " ").replace(/\s+/g, " ").trim().slice(0, 400), debut, fin };
+    const deja = par.get(k);
+    if (deja && (deja.debut !== debut || deja.fin !== fin)) illisibles.add(k);   // deux lignes contradictoires
+    else if (!deja) par.set(k, s);
+  });
+  illisibles.forEach((k) => par.delete(k));
+  const sups = [...par.values()];
+  if (!sups.length) return { erreur: "Aucun SUP AIP reconnu. Copiez toute la page « Liste des SUP AIP METROPOLE » du SIA." };
+  const d = T.match(/mise\s+[àa]\s+jour\s+de\s+la\s+liste\s*:?\s*(\d{2})\/(\d{2})\/(\d{4})/i);
+  const maj = d ? jourSup(d[3], d[2], d[1]) : "", motifs = [];
+  if (!maj) motifs.push("date de mise à jour introuvable");
+  else if (aujourdhui && maj > aujourdhui) motifs.push(`date de mise à jour dans le futur (${frSup(maj)})`);
+  if (sups.length < SUP_MINI) motifs.push(`seulement ${sups.length} SUP lu${sups.length > 1 ? "s" : ""}`);
+  if (ref && ref.maj) {
+    if (maj && maj < ref.maj) motifs.push(`plus ancienne que la dernière vérifiée (${frSup(ref.maj)})`);
+    const agee = aujourdhui && new Date(aujourdhui) - new Date(ref.maj) > 60 * 86400000;
+    if (!agee && sups.length >= SUP_MINI && sups.length < ref.nb * 0.7) motifs.push(`${sups.length} SUP lus, contre ${ref.nb} la dernière fois`);
+  }
+  // bas de page du SIA présent après la dernière ligne : la copie va jusqu'au bout de la liste
+  const finVue = /Plan du site|Informations l[ée]gales|Conditions g[ée]n[ée]rales de vente/i.test(T.slice(finLignes));
+  return { sups, illisibles: [...illisibles], maj, motifs, complet: !motifs.length, finVue, nb: sups.length };
+}
+/* Numéro de SUP écrit dans la référence d'une zone : « SUP AIP 251/26 », « 251/2026 »… (pas une date) */
+function numeroSup(txt) {
+  const m = String(txt || "").match(/(?:^|[^\d\/])(\d{1,3})\s*\/\s*(20\d{2}|\d{2})(?![\d\/])/);
+  return m && +m[1] ? { num: +m[1], an: m[2].length === 2 ? 2000 + +m[2] : +m[2] } : null;
+}
+function typesSup(titre) {
+  const t = normSup(titre), r = [];
+  if (/\bZRT\b|\bZONES? (?:\w+ )?REGLEMENTEES? (?:\w+ )?TEMPORAIRES?\b/.test(t)) r.push("ZRT");
+  if (/\bZDT\b|\bZONES? (?:\w+ )?DANGEREUSES? (?:\w+ )?TEMPORAIRES?\b/.test(t)) r.push("ZDT");
+  if (/\bTRA(?:\d\w*)?\b|\bZONES? RESERVEES? TEMPORAIRES?\b/.test(t)) r.push("TRA");
+  if (/\bRMZ\b|\bRADIO MANDATORY ZONE\b/.test(t)) r.push("RMZ");
+  return r.length ? r : ["Autres"];
+}
+const lireLieux = (t) => [...new Set(String(t || "").split(/[,;\n]+/).map((x) => x.replace(/\s+/g, " ").trim().slice(0, 60)).filter((x) => normSup(x)))].slice(0, 60);
+const lieuxCites = (titre, lieux) => { const t = ` ${normSup(titre)} `; return lieux.filter((l) => t.includes(` ${normSup(l)} `)); };
+/* Situation d'une zone face à la liste : ok | ecart | absent | inconnu (pas de conclusion) | sansref */
+function etatSupZone(z, liste) {
+  const n = numeroSup(z.ref);
+  if (!n) {
+    const VIDES = /^(ZONES?|TEMPORAIRES?|REGLEMENTEES?|ALPHA|BRAVO|CHARLIE|DELTA|ECHO|NORD|SUD|OUEST|EXERCICE|MILITAIRE|DRONES?|SAINTE?|\d+)$/;
+    const mots = normSup(z.nom).split(" ").filter((x) => x.length > 3 && !VIDES.test(x));
+    return { cle: "sansref", candidats: liste.sups.filter((s) => typesSup(s.titre)[0] !== "Autres" && lieuxCites(s.titre, mots).length).slice(0, 3) };
+  }
+  const k = cleSup(n.num, n.an), sup = liste.sups.find((s) => cleSup(s.num, s.an) === k);
+  if (sup) {
+    const ecarts = [["debut", "Début"], ["fin", "Fin"]].filter(([c]) => (z[c] || "") !== sup[c]).map(([c, nom]) => ({ champ: c, nom, avant: z[c] || "", apres: sup[c] }));
+    return { cle: ecarts.length ? "ecart" : "ok", n, sup, ecarts };
+  }
+  const cles = liste.sups.map((s) => cleSup(s.num, s.an));
+  let motif = "";
+  if (liste.illisibles.includes(k)) motif = "ligne présente dans la liste, mais dates illisibles";
+  else if (!liste.complet) motif = "non trouvé, mais la liste collée est incomplète";
+  else if (k > Math.max(...cles)) motif = "numéro plus récent que tous ceux de la liste : référence à vérifier, ou liste à recopier";
+  else if (!liste.finVue && k < Math.min(...cles)) motif = "non trouvé, mais la copie s'arrête peut-être avant la fin de la page";
+  return motif ? { cle: "inconnu", n, motif } : { cle: "absent", n };
+}
+/* SUP de la liste qui ne sont pas dans Mes zones ; connus = numéros déjà vus lors des vérifications précédentes */
+function supHorsZones(liste, zones, connus, types, lieux, aujourdhui) {
+  const miens = new Set(zones.map((z) => numeroSup(z.ref)).filter(Boolean).map((n) => cleSup(n.num, n.an))), vus = new Set(connus || []);
+  const res = { proches: [], autres: [] };
+  liste.sups.forEach((s) => {
+    const k = cleSup(s.num, s.an), ty = typesSup(s.titre);
+    if (miens.has(k) || s.fin < aujourdhui || !ty.some((t) => types.includes(t))) return;
+    const cites = lieuxCites(s.titre, lieux);
+    (cites.length ? res.proches : res.autres).push(Object.assign({ types: ty, lieux: cites, nouveau: !!connus && !vus.has(k) }, s));
+  });
+  const tri = (a, b) => b.nouveau - a.nouveau || cleSup(b.num, b.an) - cleSup(a.num, a.an);
+  res.proches.sort(tri); res.autres.sort(tri);
+  return res;
+}
+
+/* 4.9.65 — ce qui mérite d'être signalé sans que l'utilisateur ait à chercher. vus = clés déjà marquées « vu ». */
+function nouveautesSup(liste, zones, types, lieux, vus, aujourdhui) {
+  const r = [], vu = new Set(vus || []), jours = (iso) => Math.round((new Date(iso) - new Date(aujourdhui)) / 86400000);
+  zones.forEach((z) => {
+    const nom = z.nom || "Zone", fini = z.fin && z.fin < aujourdhui;
+    if (z.fin && jours(z.fin) <= 7 && jours(z.fin) >= -30) r.push({ cle: `fin:${z.id}:${z.fin}`, genre: "fin", txt: fini ? `${nom} : SUP terminé le ${frSup(z.fin)}` : `${nom} : SUP valable jusqu'au ${frSup(z.fin)}` });
+    if (!liste) return;
+    const e = etatSupZone(z, liste);
+    if (e.cle === "absent" && !fini) r.push({ cle: `absent:${z.id}:${cleSup(e.n.num, e.n.an)}`, genre: "absent", txt: `${nom} : SUP ${nomSup(e.n)} absent de la liste du SIA. Zone laissée sur la carte.` });
+    if (e.cle === "ecart") r.push({ cle: `dates:${z.id}:${e.sup.debut}:${e.sup.fin}`, genre: "dates", txt: `${nom} : ${e.ecarts.map((x) => `${x.nom.toLowerCase()} ${frSup(x.apres)} selon le SIA (${x.avant ? "vous avez " + frSup(x.avant) : "non renseigné chez vous"})`).join(", ")}` });
+  });
+  if (liste) supHorsZones(liste, zones, null, types, lieux, aujourdhui).proches.forEach((s) => r.push({ cle: `sup:${cleSup(s.num, s.an)}`, genre: "sup", sup: s, txt: `${s.lieux.join(", ")} : SUP ${nomSup(s)} (${s.types.join(" + ")}), du ${frSup(s.debut)} au ${frSup(s.fin)}` }));
+  return r.filter((x) => !vu.has(x.cle));
+}
+
+if (typeof module !== "undefined") module.exports = { nouveautesSup, lireListeSUP, numeroSup, typesSup, lieuxCites, lireLieux, etatSupZone, supHorsZones, cleSup, lireSauvegardeZones, comparerZones, appliquerCouloir, distancePointRoute, lireRTBA, lireRTBATexte, separerRTBA, rtbaDuBriefing, estRTBA, decoder, rechercher, chercherLexique, estNotamComplet, lireChamps, evaluerNotam, lireLimite, soleil, trierBriefing, decouperBriefing, plagesEntre, lireEntetePIB, SUJETS, ETATS, FAMILLES, LEXIQUE };

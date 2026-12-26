@@ -1,5 +1,5 @@
 // Banc de tests du tri des NOTAM (codes.js). Usage : node banc.js [chemin/codes.js]
-// Lancer avec : node banc-notam.js  (doit afficher « 78/78 cas corrects » avant chaque nouvelle version)
+// Lancer avec : node banc-notam.js  (doit afficher « 119/119 cas corrects » avant chaque nouvelle version)
 const C = require(process.argv[2] || require("path").join(__dirname, "codes.js"));
 const U = (s) => { const [d, h] = s.split(" "); const [y, mo, j] = d.split("-").map(Number); const [hh, mm] = h.split(":").map(Number); return Date.UTC(y, mo - 1, j, hh, mm); };
 // Vol de référence : lun. 30/11/2026, départ 09:00 UTC, 2 h, plafond 6500 ft
@@ -145,6 +145,107 @@ cou("réglage « celui du briefing »", "4600N00700E002", DROITE, "lire", 0);
   rtCas("Restauration : zone identique ignorée", C.comparerZones([Z], [Z]).identiques === 1);
   rtCas("Restauration : zone modifiée signalée", C.comparerZones([Z], [Object.assign({}, Z, { haut: "FL100" })]).differentes.length === 1);
   rtCas("Restauration : zone absente ajoutée", C.comparerZones([], [Z]).nouvelles.length === 1);
+}
+// ---- 4.9.64 : Vérifier les SUP ----
+// Numéros et dates réels de la liste du SIA mise à jour le 24/12/2026 (117 SUP) ; titres réels pour les cas utiles.
+const SUP_DATES = `274/26 270101 271231|273/26 270119 270129|272/26 270114 290110|271/26 270118 270430|270/26 270218 280316|269/26 270111 270716|268/26 270107 280105|267/26 270128 270203|266/26 270101 281231|265/26 270202 270401|264/26 270101 281231|263/26 270104 271231|262/26 270201 270611|261/26 270104 271231|260/26 270101 270101|259/26 261217 270610|258/26 270121 280316|257/26 261227 270626|256/26 270125 270219|255/26 270122 280119|254/26 270104 271231|253/26 261224 271231|252/26 270119 270120|251/26 261217 280412|250/26 261210 271209|249/26 261203 270401|248/26 261203 271119|247/26 261201 270531|246/26 261120 271231|245/26 270104 271231|244/26 261201 271130|242/26 261126 270414|241/26 261126 270414|238/26 261117 270629|230/26 261102 271030|229/26 261126 281126|227/26 261103 270223|221/26 261019 261231|218/26 261029 271029|215/26 261102 280412|212/26 261002 270831|211/26 261006 270408|210/26 261001 271231|209/26 261001 270930|204/26 260928 270328|193/26 261001 270902|191/26 260910 270601|190/26 260910 261231|187/26 261001 270318|182/26 261005 271231|180/26 261001 270414|179/26 260907 270402|177/26 260830 261226|173/26 260814 261231|172/26 260824 270331|169/26 260903 270902|166/26 260817 270414|165/26 260806 270531|164/26 260903 270901|163/26 260903 270630|162/26 260806 270512|157/26 260725 270724|154/26 260716 270714|153/26 260720 261224|151/26 260826 270517|146/26 260709 270501|143/26 261029 270707|137/26 260702 270630|129/26 260619 281231|128/26 260701 271231|120/26 260615 280412|116/26 260521 270930|115/26 260604 271231|113/26 260527 271001|112/26 260604 261231|111/26 260608 261231|109/26 260601 270531|101/26 260514 270514|090/26 260611 270902|084/26 260507 270506|077/26 260501 270430|074/26 260501 270430|069/26 260424 270425|067/26 260416 270414|062/26 260423 270325|060/26 260416 280412|055/26 260416 280412|054/26 260416 270414|053/26 260416 280412|052/26 260416 271124|050/26 260401 270331|045/26 260330 270401|043/26 260416 270317|041/26 260401 270330|037/26 260416 270414|035/26 260319 270414|023/26 260319 270317|022/26 260302 271130|018/26 260303 261231|017/26 260219 270116|013/26 260212 270414|005/26 260127 270121|214/25 260101 271231|212/25 260101 261231|210/25 260101 271231|208/25 260122 270121|207/25 260122 270121|206/25 260101 271231|191/25 251120 270228|167/25 250929 261231|159/25 250922 270414|094/25 250605 270414|088/25 250602 261230|065/25 250515 270512|237/24 250116 270415|234/24 250109 270414|233/24 250116 270113`;
+const SUP_TITRES = {
+  "272/26": "Création d’une zone dangereuse temporaire (ZDT) et de zones réglementées temporaires (ZRT) pour le transit d’un drone en UIR France",
+  "261/26": "Création à titre expérimental de cinq Zones Réglementées Temporaires (ZRT) pour vols d’aéronefs sans équipage à bord dans la région de Chaumont (52), Mailly (10), Suippes (51) et Sissonne (02)",
+  "259/26": "AD LFPO - Restriction d’utilisation de l'AD Paris-Orly cause travaux sur piste 06/24",
+  "252/26": "Création de zones réglementées temporaires (ZRT) et de zones dangereuses temporaires (ZDT) pour l’exercice BELOTE 2027-01 dans les FIR et l’UIR France",
+  "251/26": "Création d’une RMZ (radio mandatory zone) expérimentale sur l’aérodrome de Colmar- Houssen (LFGA)",
+  "248/26": "Création d’une Zone Réglementée Temporaire (ZRT) « METZ - THIONVILLE » pour vols hors vue d’un aéronef télépiloté sans équipage à bord entre le Centre Hospitalier Universitaire de METZ et le Centre Hospitalier de THIONVILLE (57)",
+  "246/26": "Création d'une Zone Règlementée Temporaire entre Blaye et Lesparre-Médoc en Gironde",
+  "238/26": "Création d'une zone règlementée temporaire (ZRT) pour l’évolution d’aéronefs d’état sans équipage à bord dans le cadre de la campagne de vol CONYNE dans la région de Belfort (90) – Montbéliard (25)",
+  "211/26": "Création des ZRT RAPACE ALPHA et BRAVO - Renouvellement du SUP AIP 187/25.",
+  "151/26": "Travaux de réhabilitation d'une partie des taxiways A et B",
+  "137/26": "Création d’une Zone Réglementée Temporaire (ZRT NANCY - PONT-A- MOUSSON) au profit de vols d'aéronefs sans équipage à bord",
+  "162/26": "Création de 2 Zones Réglementées Temporaires (ZRT) dans la région de COGNAC pour l’entrainement LRE REAPER 2025-2026",
+  "060/26": "Création à titre expérimental d\\'une Zone Réglementée Temporaire (ZRT) au proﬁt d\\'entraînements militaires dans la région de Chenevières.",
+  "023/26": "Création de deux zones réservées temporaires (TRA), en UIR, TRA90NL et TRA90NH, et FBZ associées",
+  "167/25": "Création à titre expérimental d’une Zone Réglementée Temporaire (ZRT) sur l’aérodrome de Nancy Ochey",
+  "159/25": "Création à titre expérimental de trois zones réglementées temporaires (ZRT) dans la région de Saint-Dizier (52)",
+  "088/25": "Création à titre expérimental de cinq Zones Réglementées Temporaires (ZRT) pour vols d’aéronefs sans équipage à bord dans la région de Chaumont (52), Mailly (10), Suippes (51) et Sissonne (02)",
+  "237/24": "<p>Expérimentation : Création de deux zones réglementées temporaires dans la région de FIGARI (2A)</p>",
+};
+const SUP_LIGNES = SUP_DATES.split("|").map((l) => { const [n, a, b] = l.split(" "), d = (x) => `20${x.slice(0, 2)}-${x.slice(2, 4)}-${x.slice(4)}`, [num, an] = n.split("/"); return { n, txt: `\uf1c1 ${num}/20${an} - ${SUP_TITRES[n] || "Travaux sur aérodrome"} \uf08e\n\nValide du ${d(a)} au ${d(b)}\n IFR\n VFR\n AIRAC\n` }; });
+const SUP_TETE = "Accueil / SUP AIP METROPOLE\nLISTE DES SUP AIP METROPOLE\nOPTIONS DE FILTRAGE\nNuméro\nLieu\nValide entre :\nChecklist_SUP_Metropole_2026-12-24.pdf\nDATE DE DERNIÈRE MISE À JOUR DE LA LISTE : 24/12/2026\n";
+const SUP_PIED = "\n© - SIA\nPlan du site\nNous Connaitre\nInformations légales\nConditions générales de vente\n";
+const pageSUP = (o = {}) => (o.tete === undefined ? SUP_TETE : o.tete) + SUP_LIGNES.filter(o.garder || (() => true)).map((l) => (o.ligne ? o.ligne(l) : l.txt)).join("") + (o.pied === undefined ? SUP_PIED : o.pied);
+if (require.main === module) {
+  const J = "2026-12-26", L = (o, ref) => C.lireListeSUP(pageSUP(o), ref || null, J), P = L();
+  const z = (ref, debut = "", fin = "", nom = "ZRT X") => ({ id: "z1", nom, ref, debut, fin, texte: "", visible: true });
+  const et = (zone, l = P) => C.etatSupZone(zone, l).cle;
+  // règle 1 : lecture
+  rtCas("SUP : 117 lignes réelles lues, liste complète", P.nb === 117 && P.complet && P.finVue && !P.illisibles.length);
+  rtCas("SUP : date de mise à jour lue", P.maj === "2026-12-24");
+  const s261 = P.sups.find((x) => x.num === 261);
+  rtCas("SUP : numéro, titre et dates du 261/2026", s261.an === 2026 && s261.debut === "2027-01-04" && s261.fin === "2027-12-31" && /^Création à titre.*Sissonne \(02\)$/.test(s261.titre));
+  rtCas("SUP : numéros cités dans un titre non pris pour des lignes", !P.sups.some((x) => x.an === 2025 && x.num === 187));
+  rtCas("SUP : balises et antislash retirés des titres", !P.sups.some((x) => /<p>|\\/.test(x.titre)));
+  rtCas("SUP : copie sur une seule ligne, espaces insécables", C.lireListeSUP(pageSUP().replace(/\n+/g, "\u00a0"), null, J).nb === 117);
+  rtCas("SUP : texte étranger refusé", !!C.lireListeSUP("Bonjour, rien ici 24/12/2026 - 12/2026", null, J).erreur && !!C.lireListeSUP("", null, J).erreur);
+  rtCas("SUP : liste d'outre-mer refusée", !!L({ tete: SUP_TETE.replace(/METROPOLE/g, "ANTILLES") }).erreur);
+  // références de zones
+  const nu = (t) => { const n = C.numeroSup(t); return n ? `${n.num}/${n.an}` : ""; };
+  rtCas("SUP : formes de référence", nu("SUP AIP 251/26") === "251/2026" && nu("060/2026") === "60/2026" && nu("sup 60 / 26") === "60/2026");
+  rtCas("SUP : une date n'est pas une référence", nu("jusqu'au 03/12/2028") === "" && nu("") === "" && nu(undefined) === "");
+  // règle 2 : absent
+  const zA = z("SUP AIP 226/26"), copie = JSON.stringify(zA);
+  rtCas("SUP : absent signalé", et(zA) === "absent");
+  rtCas("SUP : la vérification ne modifie pas la zone (reste visible)", JSON.stringify(zA) === copie && zA.visible === true);
+  // règle 3 : écarts
+  const e = C.etatSupZone(z("SUP AIP 251/26", "2026-12-17", "2028-12-03"), P);
+  rtCas("SUP : écart de date de fin (Colmar)", e.cle === "ecart" && e.ecarts.length === 1 && e.ecarts[0].avant === "2028-12-03" && e.ecarts[0].apres === "2028-04-12");
+  rtCas("SUP : dates conformes", et(z("SUP AIP 251/26", "2026-12-17", "2028-04-12")) === "ok");
+  rtCas("SUP : date manquante = écart", C.etatSupZone(z("167/25"), P).ecarts.length === 2);
+  // règle 4 : liste incomplète
+  const court = L({ garder: (l, i) => i < 30 }), sansDate = L({ tete: "" });
+  rtCas("SUP : trop peu de SUP, pas d'absent", !court.complet && et(zA, court) === "inconnu");
+  rtCas("SUP : date introuvable, pas d'absent", !sansDate.complet && et(zA, sansDate) === "inconnu");
+  rtCas("SUP : liste incomplète, ce qui est trouvé est signalé", et(z("251/26", "2026-12-17", "2028-12-03"), court) === "ecart");
+  const coupe = L({ garder: (l, i) => i < 100, pied: "" });
+  rtCas("SUP : copie coupée en bas, SUP ancien non déclaré absent", coupe.complet && et(z("167/25"), coupe) === "inconnu" && et(zA, coupe) === "absent");
+  rtCas("SUP : liste filtrée (bien plus courte que la précédente)", !L({ garder: (l, i) => i < 75 }, { maj: "2026-12-17", nb: 117 }).complet);
+  rtCas("SUP : liste plus ancienne que la dernière vérifiée", !L({}, { maj: "2026-12-31", nb: 117 }).complet);
+  const abime = L({ ligne: (l) => (l.n === "167/25" ? l.txt.replace("2026-12-31", "2026-12-41") : l.txt) });
+  rtCas("SUP : dates illisibles, pas d'absent", abime.nb === 116 && et(z("167/25"), abime) === "inconnu");
+  rtCas("SUP : numéro plus récent que la liste, pas d'absent", et(z("290/26")) === "inconnu");
+  // zone sans numéro
+  const c = C.etatSupZone(z("", "", "", "ZRT CHENEVIERES"), P);
+  rtCas("SUP : zone sans numéro, SUP proposé d'après son nom", c.cle === "sansref" && c.candidats.length === 1 && c.candidats[0].num === 60);
+  // règle 5 : types, lieux, nouveaux
+  const ty = (n) => C.typesSup(SUP_TITRES[n]).join();
+  rtCas("SUP : types ZRT, ZDT, TRA, RMZ", ty("261/26") === "ZRT" && ty("272/26") === "ZRT,ZDT" && ty("023/26") === "TRA" && ty("251/26") === "RMZ");
+  rtCas("SUP : « zone réglementée temporaire » sans sigle = ZRT", ty("246/26") === "ZRT" && ty("237/24") === "ZRT");
+  rtCas("SUP : « Travaux » n'est pas une TRA", ty("151/26") === "Autres" && ty("259/26") === "Autres");
+  const T4 = ["ZRT", "ZDT", "TRA", "RMZ"], LX = C.lireLieux("Chaumont, Nancy, Ochey, Belfort, Colmar, Metz, Saint-Dizier, Chenevières");
+  const h = C.supHorsZones(P, [z("SUP AIP 251/26"), z("060/26")], null, T4, LX, J), nn = (x) => x.map((s) => `${s.num}/${s.an}`).join();
+  rtCas("SUP : lieux cités, hors Mes zones", nn(h.proches) === "261/2026,248/2026,238/2026,137/2026,167/2025,159/2025,88/2025");
+  rtCas("SUP : sans lieu cité, listé à part et non perdu", h.autres.some((s) => s.num === 252) && !h.proches.some((s) => s.num === 252));
+  rtCas("SUP : lieu en mot entier, sans accent ni tiret", C.lieuxCites("région de Toulouse", ["Toul"]).length === 0 && C.lieuxCites("SAINT DIZIER", ["Saint-Dizier"]).length === 1 && C.lieuxCites("Chenevieres", ["Chenevières"]).length === 1);
+  const connus = P.sups.filter((x) => x.num !== 261).map((x) => C.cleSup(x.num, x.an)), h2 = C.supHorsZones(P, [], connus, T4, LX, J);
+  rtCas("SUP : « nouveau » seulement s'il n'avait jamais été vu", h2.proches.filter((s) => s.nouveau).length === 1 && h2.proches[0].num === 261 && !h.proches.some((s) => s.nouveau));
+  rtCas("SUP : filtre par type", C.supHorsZones(P, [], null, ["RMZ"], LX, J).proches.length === 1);
+}
+if (require.main !== module) { module.exports = { pageSUP }; return; }
+// ---- 4.9.65 : lecture automatique ----
+{
+  const { lirePage } = require("./api/supaip.js"), ech = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/'/g, "&#039;").replace(/é/g, "&eacute;");
+  const html = `<html><head><title>x</title><script>var a="999/2026 - Valide du 2026-01-01 au 2026-01-02";</script></head><body><h1>Liste des <b>SUP AIP METROPOLE</b></h1><div>Date de dernière mise à jour de la liste&nbsp;: <span>24/12/2026</span></div><table>${SUP_LIGNES.map((l, i) => { const [n, an] = l.n.split("/"), d = l.txt.match(/\d{4}-\d\d-\d\d/g); return `<tr><td><a class="l" href="https://www.sia.aviation-civile.gouv.fr/documents/download/f/d/${15000000 + i}/" target="_blank"><strong>${n}/20${an} - </strong>${ech(SUP_TITRES[l.n] || "Travaux")}</a></td><td><div>Valide du <strong>${d[0]}</strong> au <strong>${d[1]}</strong></div><label>IFR</label><label>VFR</label></td></tr>`; }).join("")}</table><footer><a href="/plandesite">Plan du site</a></footer></body></html>`;
+  const J = "2026-12-26", p = lirePage(html), l = C.lireListeSUP(p.texte, null, J);
+  rtCas("SUP auto : page HTML lue en entier", l.nb === 117 && l.complet && l.finVue && l.maj === "2026-12-24");
+  rtCas("SUP auto : code de la page ignoré", !l.sups.some((s) => s.num === 999));
+  rtCas("SUP auto : accents et apostrophes rétablis", /^Création à titre expérimental d'une Zone Réglementée/.test(l.sups.find((s) => s.num === 60).titre));
+  rtCas("SUP auto : numéro du PDF", Object.keys(p.pdf).length === 117 && p.pdf[2026274] === "15000000");
+  const T4 = ["ZRT", "ZDT", "TRA", "RMZ"], z = (o) => Object.assign({ id: "z1", nom: "ZRT X", ref: "", debut: "", fin: "" }, o), g = (zz, vus, lx) => C.nouveautesSup(l, zz, T4, lx || [], vus || [], J);
+  rtCas("SUP auto : rien à signaler = aucune ligne", g([z({ ref: "251/26", debut: "2026-12-17", fin: "2028-04-12" })]).length === 0);
+  rtCas("SUP auto : fin proche, dates, absent", g([z({ ref: "167/25", debut: "2025-09-29", fin: "2026-12-31" })])[0].genre === "fin" && g([z({ ref: "251/26", debut: "2026-12-17", fin: "2028-12-03" })])[0].genre === "dates" && g([z({ ref: "226/26" })])[0].genre === "absent");
+  rtCas("SUP auto : zone finie depuis longtemps, silence", g([z({ ref: "226/26", fin: "2026-11-20" })]).length === 0);
+  const s = g([], [], ["Chaumont"]);
+  rtCas("SUP auto : « vu » ne revient pas", s.length === 2 && g([], s.map((x) => x.cle), ["Chaumont"]).length === 0);
+  rtCas("SUP auto : sans liste, pas d'absent", C.nouveautesSup(null, [z({ ref: "226/26" })], T4, ["Chaumont"], [], J).length === 0);
 }
 console.log(`${ok}/${CAS.length + 3 + nbRt} cas corrects`);
 ko.forEach((k) => console.log("  ✗ " + k));

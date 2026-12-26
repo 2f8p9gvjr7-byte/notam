@@ -763,3 +763,31 @@ h1 { color: #b86200; }
   display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 32px); padding: 6px 8px 6px 18px; border-radius: 16px; background: #1b2536; color: #fff; font-weight: 600; box-shadow: 0 4px 16px rgba(20,30,60,.3); }
 .annulation[hidden] { display: none; }
 .annulation button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--orange); color: #1a1a1a; font: inherit; font-weight: 700; cursor: pointer; }
+
+/* 4.9.64 — Vérifier les SUP */
+.zone-sup { width: 100%; min-height: 44px; margin: 0 0 12px; border: 1px solid var(--bleu); background: #eef3fe; color: var(--bleu); border-radius: 10px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.zone-sup small { font-weight: 400; color: var(--doux); }
+.sup-bloc { border-top: 1px solid var(--bord); padding: 4px 0 12px; font-size: 14px; line-height: 1.45; }
+.sup-bloc a { color: var(--bleu); }
+.sup-t { font-weight: 700; font-size: 15px; margin: 14px 0 6px; }
+.sup-etapes { margin: 0 0 10px; padding-left: 20px; } .sup-etapes li { margin-bottom: 4px; }
+.sup-bloc textarea { width: 100%; box-sizing: border-box; margin-top: 8px; padding: 10px; border: 1px solid var(--bord) !important; border-radius: 10px; font-size: 16px; font-family: inherit; }
+.sup-source { margin: 12px 0 8px; color: var(--doux); }
+.sup-l { padding: 9px 11px; margin: 6px 0; border-radius: 10px; background: #f1f4f9; overflow-wrap: anywhere; }
+.sup-l.ok { background: #edf7ee; color: #1b5e20; } .sup-l.ecart { background: #fff4e0; color: #7a4200; } .sup-l.absent { background: #fdecec; color: #a31515; }
+.sup-l button { min-height: 44px; margin-top: 8px; padding: 0 14px; border: 1px solid currentColor; border-radius: 10px; background: #fff; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+.sup-types { display: flex; flex-wrap: wrap; gap: 8px; }
+.sup-types button { min-height: 44px; min-width: 56px; padding: 0 14px; border: 1px solid #aeb9cb; border-radius: 22px; background: #fff; color: var(--doux); font: inherit; font-weight: 600; cursor: pointer; }
+.sup-types button.on { background: var(--bleu); border-color: var(--bleu); color: #fff; }
+.sup-lieux { display: block; margin-top: 10px; font-weight: 600; color: var(--doux); }
+.sup-n { padding: 9px 0; border-bottom: 1px solid var(--bord); overflow-wrap: anywhere; }
+.sup-neuf { background: #a85400; color: #fff; border-radius: 8px; padding: 1px 7px; font-size: 12.5px; font-weight: 700; }
+.sup-autres summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--bleu); font-weight: 600; }
+
+/* 4.9.65 — SUP AIP : ligne d'information dans Briefing */
+.sup-notif { background: #eef3fe; border-radius: 16px; padding: 0 14px; margin: 0 0 10px; font-size: 14px; line-height: 1.45; }
+.sup-notif[open] { padding-bottom: 12px; }
+.sup-notif summary { min-height: 48px; display: flex; align-items: center; cursor: pointer; font-weight: 700; color: var(--bleu); }
+.sup-notif summary::before { content: "▸"; margin-right: 8px; } .sup-notif[open] summary::before { content: "▾"; }
+.sup-notif a { color: var(--bleu); }
+.sup-panne { margin: 0 0 10px; padding: 10px 14px; border-radius: 12px; background: #fff4e0; color: #7a4200; font-size: 14px; }
