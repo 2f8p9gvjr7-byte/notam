@@ -1,5 +1,5 @@
 // Banc de tests du tri des NOTAM (codes.js). Usage : node banc.js [chemin/codes.js]
-// Lancer avec : node banc-notam.js  (doit afficher « 119/119 cas corrects » avant chaque nouvelle version)
+// Lancer avec : node banc-notam.js  (doit afficher « 134/134 cas corrects » avant chaque nouvelle version)
 const C = require(process.argv[2] || require("path").join(__dirname, "codes.js"));
 const U = (s) => { const [d, h] = s.split(" "); const [y, mo, j] = d.split("-").map(Number); const [hh, mm] = h.split(":").map(Number); return Date.UTC(y, mo - 1, j, hh, mm); };
 // Vol de référence : lun. 30/11/2026, départ 09:00 UTC, 2 h, plafond 6500 ft
@@ -246,6 +246,32 @@ if (require.main !== module) { module.exports = { pageSUP }; return; }
   const s = g([], [], ["Chaumont"]);
   rtCas("SUP auto : « vu » ne revient pas", s.length === 2 && g([], s.map((x) => x.cle), ["Chaumont"]).length === 0);
   rtCas("SUP auto : sans liste, pas d'absent", C.nouveautesSup(null, [z({ ref: "226/26" })], T4, ["Chaumont"], [], J).length === 0);
+  // ---- 4.9.67 : corrections de la relecture ----
+  const filt = C.lireListeSUP(pageSUP({ garder: (l, i) => i % 4 !== 3 }), { maj: "2026-12-17", nb: 117 }, J);
+  rtCas("SUP 4.9.67 : liste filtrée (88/117) non complète", filt.nb === 88 && !filt.complet);
+  rtCas("SUP 4.9.67 : 88 SUP sans liste précédente, non complète", !C.lireListeSUP(pageSUP({ garder: (l, i) => i % 4 !== 3 }), null, J).complet);
+  const nu2 = (t) => { const n = C.numeroSup(t); return n ? `${n.num}/${n.an}` : ""; };
+  rtCas("SUP 4.9.67 : date avant le numéro ignorée", nu2("valable 12/2026, SUP 251/26") === "251/2026" && nu2("SUP AIP 251/26 (12/2026)") === "251/2026");
+  const al = C.alerteSupAuto, maintenant = Date.now();
+  rtCas("SUP 4.9.67 : jamais réussie, alerte", /jamais réussie/.test(al({ essai: maintenant, ok: 0, erreur: "fonction api/supaip.js absente du site" }, null, J)));
+  rtCas("SUP 4.9.67 : pas encore essayée ou hors réseau, silence", al({ essai: 0, ok: 0, erreur: "" }, null, J) === "" && al({ essai: maintenant, ok: 0, erreur: "pas de réseau" }, null, J) === "");
+  rtCas("SUP 4.9.67 : relue récemment, liste fraîche, silence", al({ essai: maintenant, ok: maintenant, erreur: "" }, l, J) === "");
+  rtCas("SUP 4.9.67 : non relue depuis 9 jours, alerte", /non relue/.test(al({ essai: maintenant, ok: maintenant - 9 * 86400000, erreur: "site du SIA injoignable" }, l, J)));
+  rtCas("SUP 4.9.67 : liste SIA vieille de 15 jours, alerte", /15 jours/.test(al({ essai: maintenant, ok: maintenant, erreur: "" }, Object.assign({}, l, { maj: "2026-12-11" }), J)));
+  rtCas("SUP 4.9.67 : liste de 14 jours, silence", al({ essai: maintenant, ok: maintenant, erreur: "" }, Object.assign({}, l, { maj: "2026-12-12" }), J) === "");
+}
+// ---- 4.9.68 : la liste raccourcit normalement au passage de l'année ----
+{
+  const J = "2026-12-26", ref = C.lireListeSUP(pageSUP(), null, J), fin = (l) => "20" + SUP_DATES.split("|").find((x) => x.startsWith(l.n + " ")).split(" ")[2].replace(/(..)(..)(..)/, "$1-$2-$3");
+  const page = (maj, garder) => pageSUP({ tete: SUP_TETE.replace("24/12/2026", maj.split("-").reverse().join("/")), garder: (l, i) => fin(l) >= maj && (!garder || garder(l, i)) });
+  const jan = C.lireListeSUP(page("2027-01-07"), ref, "2027-01-07", true), janC = C.lireListeSUP(page("2027-01-07"), ref, "2027-01-07");
+  rtCas("SUP 4.9.68 : liste de janvier plus courte acceptée (auto et collage)", jan.nb === 105 && jan.complet && janC.complet);
+  rtCas("SUP 4.9.68 : liste de février acceptée", C.lireListeSUP(page("2027-02-04"), ref, "2027-02-04", true).complet && C.lireListeSUP(page("2027-02-04"), ref, "2027-02-04").complet);
+  rtCas("SUP 4.9.68 : collage filtré refusé, même en janvier", !C.lireListeSUP(page("2027-01-07", (l, i) => i % 4 !== 3), ref, "2027-01-07").complet && !C.lireListeSUP(pageSUP({ garder: (l, i) => i % 5 !== 3 }), ref, J).complet);
+  rtCas("SUP 4.9.68 : page reçue en partie refusée en automatique", !C.lireListeSUP(pageSUP({ pied: "" }), null, J, true).complet && !C.lireListeSUP(pageSUP({ garder: (l, i) => i < 60 }), ref, J, true).complet);
+  const a = { essai: 1, ok: 0, erreur: "site du SIA injoignable" };
+  rtCas("SUP 4.9.68 : un raté isolé ne déclenche pas d'alerte, trois oui", C.alerteSupAuto(Object.assign({ echecs: 1 }, a), null, J) === "" && C.alerteSupAuto(Object.assign({ echecs: 3 }, a), null, J) !== "");
+  rtCas("SUP 4.9.68 : liste collée récemment, silence", C.alerteSupAuto(Object.assign({ echecs: 9 }, a), Object.assign({}, ref, { verifie: Date.now() }), J) === "");
 }
 console.log(`${ok}/${CAS.length + 3 + nbRt} cas corrects`);
 ko.forEach((k) => console.log("  ✗ " + k));

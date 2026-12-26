@@ -3,7 +3,7 @@
    ET APP_VERSION dans app.js. C'est ce changement qui déclenche
    la mise à jour automatique sur les téléphones. */
 
-const VERSION = "4.9.66";
+const VERSION = "4.9.68";
 const CACHE = "qcode-v" + VERSION;
 const CACHE_TUILES = "qcode-tuiles"; // conservé d'une version à l'autre
 const TUILES = ["tile.openstreetmap.org", "nwy-tiles-api.prod.newaydata.com"];
@@ -69,7 +69,7 @@ self.addEventListener("fetch", (e) => {
     return;
   }
   if (e.request.method !== "GET" || url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith("/api/")) return;   // liste SUP : jamais remplacée par une copie (4.9.65)
+  if (url.pathname.includes("/api/")) return;   // liste SUP : jamais remplacée par une copie (4.9.65)
 
   e.respondWith(
     fetch(e.request, { cache: "no-store" })

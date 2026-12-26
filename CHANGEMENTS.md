@@ -1,3 +1,22 @@
+# Q-code — version 4.9.68 (26/12/2026)
+
+- Liste des SUP : une liste plus courte parce que des SUP sont arrivés à leur terme (31 décembre) n'est plus refusée.
+  On vérifie que les SUP encore valables de la liste précédente y figurent, au lieu de comparer les totaux.
+- Alerte « jamais réussie » : après 3 ratés de suite ou si la fonction est absente ; pas si la liste a été collée récemment.
+- Banc de tests : 134 cas.
+
+# Q-code — version 4.9.67 (26/12/2026)
+
+Corrections après relecture de la 4.9.66 :
+- Lecture automatique jamais réussie (dossier `api` non publié, hébergement sans fonction) : une alerte
+  apparaît maintenant dans Briefing, au lieu d'une erreur visible seulement dans le panneau.
+  Même alerte si la liste du SIA date de plus de 14 jours. L'adresse de la fonction est relative
+  (`api/supaip`) : elle marche aussi si le site est dans un sous-dossier.
+- Liste collée filtrée sur le site du SIA : elle ne peut plus passer pour complète
+  (moins de 100 SUP, ou moins de 90 % de la liste précédente : rien n'est déclaré absent).
+- Référence commençant par une date (« valable 12/2026, SUP 251/26 ») : c'est bien le 251/26 qui est lu.
+- Banc de tests : 128 cas.
+
 # Q-code — version 4.9.66 (26/12/2026)
 
 - Partages (Mes zones, PDF, carte) : seul le fichier est envoyé. Avant, l'iPhone pouvait envoyer le titre à la place du fichier.

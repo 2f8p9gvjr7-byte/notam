@@ -452,18 +452,19 @@
     supEnCours = true; supAuto.essai = Date.now(); supAuto.erreur = "";
     const stop = new AbortController(), min = setTimeout(() => stop.abort(), 40000);
     try {
-      const r = await fetch("/api/supaip", { cache: "no-store", credentials: "omit", signal: stop.signal });
+      const r = await fetch("api/supaip", { cache: "no-store", credentials: "omit", signal: stop.signal });
       const d = /json/.test(r.headers.get("content-type") || "") ? await r.json() : null;
       if (!r.ok || !d || d.type !== "qcode-supaip") throw new Error(r.status === 404 || !d ? "fonction api/supaip.js absente du site" : d.erreur || "réponse " + r.status);
-      const lu = lireListeSUP(d.texte, supRef, auj());
+      const lu = lireListeSUP(d.texte, supRef, auj(), true);
       if (lu.erreur) throw new Error(lu.erreur);
       if (!lu.complet) throw new Error("liste incomplète : " + lu.motifs.join(" ; "));
       lu.sups.forEach((s) => { const p = d.pdf && d.pdf[cleSup(s.num, s.an)]; if (/^\d{1,12}$/.test(p || "")) s.pdf = String(p); });
       lu.verifie = Date.parse(d.lu) || Date.now();
-      memoriserSup(lu); supAuto.ok = Date.now();
+      memoriserSup(lu); supAuto.ok = Date.now(); supAuto.echecs = 0;
       if (force) toast(`Liste SIA du ${frSup(lu.maj)} : ${lu.nb} SUP lus`, 3500);
     } catch (e) {
       supAuto.erreur = e.name === "AbortError" ? "pas de réponse" : e instanceof TypeError ? "pas de réseau" : String(e.message || e).slice(0, 200);
+      if (supAuto.erreur !== "pas de réseau") supAuto.echecs = (supAuto.echecs || 0) + 1;
       if (force) toast("Lecture impossible : " + supAuto.erreur, 5000);
     }
     clearTimeout(min); supEnCours = false;
@@ -477,7 +478,8 @@
   function afficherNotifSup() {
     const b = document.getElementById("supNotif"); if (!b) return;
     const n = nouveautesSup(supRef, zones, supTypes, lireLieux(supLieux), supVus, auj()), ouvert = !!b.querySelector("details[open]");
-    const panne = supAuto.ok && Date.now() - supAuto.ok > 8 * 86400000 ? `<p class="sup-panne">⚠ Liste des SUP non relue depuis le ${new Date(supAuto.ok).toLocaleDateString("fr-FR")}.</p>` : "";
+    const alerte = alerteSupAuto(supAuto, supRef, auj());
+    const panne = alerte ? `<p class="sup-panne">⚠ ${esc(alerte)}</p>` : "";
     b.innerHTML = !n.length ? panne : `${panne}<details class="sup-notif"${ouvert ? " open" : ""}><summary>SUP AIP : ${n.length} information${n.length > 1 ? "s" : ""} à voir</summary>
       ${n.map((x) => `<div class="sup-n">${x.sup && pdfSup(x.sup) ? `<a href="${pdfSup(x.sup)}" target="_blank" rel="noopener">${esc(x.txt)}</a>` : esc(x.txt)}</div>`).join("")}
       <p class="note">${supRef ? `Source : SIA, liste mise à jour le ${frSup(supRef.maj)}. ` : ""}En vigueur ne veut pas dire active : le briefing SOFIA fait foi.</p>

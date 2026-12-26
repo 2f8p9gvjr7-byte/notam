@@ -1204,7 +1204,7 @@ function comparerZones(actuelles, lues) {
 
 /* 4.9.64 — « Vérifier les SUP » : lecture de la page « Liste des SUP AIP METROPOLE » du SIA, collée en texte.
    Règle : au moindre doute sur la liste, on ne conclut jamais qu'un SUP est absent. */
-const SUP_MINI = 70;                       // la liste en compte une centaine ; en dessous, la copie est partielle
+const SUP_MINI = 100;                      // collage sans liste précédente pour comparer : en dessous, copie partielle ou filtrée (4.9.67)
 const normSup = (t) => String(t || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
 const cleSup = (num, an) => an * 1000 + num;
 const nomSup = (s) => String(s.num).padStart(3, "0") + "/" + s.an;
@@ -1213,8 +1213,9 @@ function jourSup(a, m, j) {                 // date ISO, ou "" si elle n'existe 
   const d = new Date(Date.UTC(+a, +m - 1, +j));
   return d.getUTCFullYear() === +a && d.getUTCMonth() === +m - 1 && d.getUTCDate() === +j ? d.toISOString().slice(0, 10) : "";
 }
-/* ref = dernière liste complète vérifiée ({ maj, nb }) ou null ; aujourdhui = "AAAA-MM-JJ" */
-function lireListeSUP(texte, ref, aujourdhui) {
+/* ref = dernière liste complète vérifiée ({ maj, nb, sups }) ou null ; aujourdhui = "AAAA-MM-JJ".
+   auto = page lue en entier par api/supaip (ni sélection ni filtre possibles) : contrôles de quantité plus souples. */
+function lireListeSUP(texte, ref, aujourdhui, auto) {
   const T = String(texte || "").slice(0, 2000000).normalize("NFC").replace(/[\u00a0\u202f\u2009]/g, " ").replace(/<\/?p>/gi, " ").replace(/\\'/g, "'");
   const titre = T.match(/liste des sup aip\s+([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ\-]*)/i);
   if (titre && normSup(titre[1]) !== "METROPOLE") return { erreur: `Ce n'est pas la liste Métropole, mais « ${titre[1]} ».` };
@@ -1241,20 +1242,47 @@ function lireListeSUP(texte, ref, aujourdhui) {
   const maj = d ? jourSup(d[3], d[2], d[1]) : "", motifs = [];
   if (!maj) motifs.push("date de mise à jour introuvable");
   else if (aujourdhui && maj > aujourdhui) motifs.push(`date de mise à jour dans le futur (${frSup(maj)})`);
-  if (sups.length < SUP_MINI) motifs.push(`seulement ${sups.length} SUP lu${sups.length > 1 ? "s" : ""}`);
+  const recente = ref && ref.maj && !(aujourdhui && new Date(aujourdhui) - new Date(ref.maj) > 60 * 86400000);
+  const compare = recente && Array.isArray(ref.sups) && ref.sups.length;
+  const mini = auto ? 40 : compare ? 60 : SUP_MINI;
+  if (sups.length < mini) motifs.push(`seulement ${sups.length} SUP lu${sups.length > 1 ? "s" : ""}`);
   if (ref && ref.maj) {
     if (maj && maj < ref.maj) motifs.push(`plus ancienne que la dernière vérifiée (${frSup(ref.maj)})`);
-    const agee = aujourdhui && new Date(aujourdhui) - new Date(ref.maj) > 60 * 86400000;
-    if (!agee && sups.length >= SUP_MINI && sups.length < ref.nb * 0.7) motifs.push(`${sups.length} SUP lus, contre ${ref.nb} la dernière fois`);
+    // 4.9.68 — on ne compare pas les totaux (beaucoup de SUP finissent au 31 décembre) : on cherche les SUP
+    // encore valables de la liste précédente. S'il en manque beaucoup, la copie est filtrée ou coupée.
+    if (compare && maj && sups.length >= mini) {
+      const attendus = ref.sups.filter((s) => s.fin >= maj), manque = attendus.filter((s) => !par.has(cleSup(s.num, s.an)) && !illisibles.has(cleSup(s.num, s.an))).length;
+      if (manque > Math.max(5, attendus.length * (auto ? 0.3 : 0.1))) motifs.push(`${manque} SUP encore valables de la liste précédente manquent`);
+    }
   }
   // bas de page du SIA présent après la dernière ligne : la copie va jusqu'au bout de la liste
   const finVue = /Plan du site|Informations l[ée]gales|Conditions g[ée]n[ée]rales de vente/i.test(T.slice(finLignes));
+  if (auto && !finVue) motifs.push("page du SIA reçue en partie");
   return { sups, illisibles: [...illisibles], maj, motifs, complet: !motifs.length, finVue, nb: sups.length };
 }
 /* Numéro de SUP écrit dans la référence d'une zone : « SUP AIP 251/26 », « 251/2026 »… (pas une date) */
 function numeroSup(txt) {
-  const m = String(txt || "").match(/(?:^|[^\d\/])(\d{1,3})\s*\/\s*(20\d{2}|\d{2})(?![\d\/])/);
+  const t = String(txt || "");
+  // d'abord le numéro qui suit « SUP » : une date écrite avant ne doit pas être prise pour le SUP (4.9.67)
+  const m = t.match(/SUP\s*(?:AIP\s*)?(?:AIRAC\s*)?(\d{1,3})\s*\/\s*(20\d{2}|\d{2})(?![\d\/])/i)
+         || t.match(/(?:^|[^\d\/])(\d{1,3})\s*\/\s*(20\d{2}|\d{2})(?![\d\/])/);
   return m && +m[1] ? { num: +m[1], an: m[2].length === 2 ? 2000 + +m[2] : +m[2] } : null;
+}
+/* 4.9.67 — alerte de panne à montrer dans Briefing, ou "" si tout va bien.
+   auto = { essai, ok, erreur } (horodatages ms) ; liste = dernière liste complète ou null ; aujourdhui = "AAAA-MM-JJ" */
+function alerteSupAuto(auto, liste, aujourdhui) {
+  const a = auto || {};
+  // 4.9.68 — un raté isolé ne suffit pas (3 de suite, ou fonction absente) ; silence si la liste a été collée à la main récemment
+  const collee = liste && liste.verifie && Date.now() - liste.verifie < 30 * 86400000;
+  if (!a.ok && !collee && a.erreur && a.erreur !== "pas de réseau" && (/absente/.test(a.erreur) || (a.echecs || 0) >= 3))
+    return `Lecture automatique des SUP jamais réussie (${a.erreur}). Vérifiez que le dossier api est publié avec le site, ou collez la liste à la main dans Mes zones.`;
+  if (a.ok && Date.now() - a.ok > 8 * 86400000)
+    return `Liste des SUP non relue depuis le ${new Date(a.ok).toLocaleDateString("fr-FR")}.`;
+  if (liste && liste.maj && aujourdhui) {
+    const age = Math.round((new Date(aujourdhui) - new Date(liste.maj)) / 86400000);
+    if (age > 14) return `Liste du SIA du ${frSup(liste.maj)} (${age} jours) : pas de mise à jour récente, ou lecture bloquée.`;
+  }
+  return "";
 }
 function typesSup(titre) {
   const t = normSup(titre), r = [];
@@ -1317,4 +1345,4 @@ function nouveautesSup(liste, zones, types, lieux, vus, aujourdhui) {
   return r.filter((x) => !vu.has(x.cle));
 }
 
-if (typeof module !== "undefined") module.exports = { nouveautesSup, lireListeSUP, numeroSup, typesSup, lieuxCites, lireLieux, etatSupZone, supHorsZones, cleSup, lireSauvegardeZones, comparerZones, appliquerCouloir, distancePointRoute, lireRTBA, lireRTBATexte, separerRTBA, rtbaDuBriefing, estRTBA, decoder, rechercher, chercherLexique, estNotamComplet, lireChamps, evaluerNotam, lireLimite, soleil, trierBriefing, decouperBriefing, plagesEntre, lireEntetePIB, SUJETS, ETATS, FAMILLES, LEXIQUE };
+if (typeof module !== "undefined") module.exports = { alerteSupAuto, nouveautesSup, lireListeSUP, numeroSup, typesSup, lieuxCites, lireLieux, etatSupZone, supHorsZones, cleSup, lireSauvegardeZones, comparerZones, appliquerCouloir, distancePointRoute, lireRTBA, lireRTBATexte, separerRTBA, rtbaDuBriefing, estRTBA, decoder, rechercher, chercherLexique, estNotamComplet, lireChamps, evaluerNotam, lireLimite, soleil, trierBriefing, decouperBriefing, plagesEntre, lireEntetePIB, SUJETS, ETATS, FAMILLES, LEXIQUE };
