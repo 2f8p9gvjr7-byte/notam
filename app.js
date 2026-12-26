@@ -3,7 +3,7 @@ var toastTimer = null; // déclaré en tête : toast() peut servir dès le déma
    IMPORTANT : à chaque modification de l'appli, augmenter APP_VERSION ici
    ET VERSION dans sw.js (mêmes valeurs). C'est ce changement qui déclenche
    la mise à jour automatique sur les téléphones. */
-const APP_VERSION = "4.9.65";
+const APP_VERSION = "4.9.66";
 
 const $ = (s) => document.querySelector(s);
 document.getElementById("version").textContent = "Version " + APP_VERSION;
@@ -935,7 +935,7 @@ $("#tResultat").addEventListener("click", async (e) => {
     const blob = doc.output("blob");
     const fichier = new File([blob], nom, { type: "application/pdf" });
     if (navigator.canShare && navigator.canShare({ files: [fichier] })) {
-      try { await navigator.share({ files: [fichier], title: "Briefing NOTAM" }); }
+      try { await navigator.share({ files: [fichier] }); }
       catch (err) { if (err && err.name !== "AbortError") throw err; }
     } else {
       const url = URL.createObjectURL(blob);

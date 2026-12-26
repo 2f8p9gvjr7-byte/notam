@@ -667,7 +667,8 @@
     const nom = `mes-zones-qcode-${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}.json`;
     const fichier = new File([JSON.stringify({ type: "qcode-mes-zones", format: 1, date: d.toISOString(), zones }, null, 2)], nom, { type: "application/json" });
     try {
-      if (navigator.canShare && navigator.canShare({ files: [fichier] })) { await navigator.share({ files: [fichier], title: "Mes zones Q-code" }); return; }
+      if (navigator.canShare && navigator.canShare({ files: [fichier] })) { await navigator.share({ files: [fichier] });   // 4.9.66 : sans titre, que l'iPhone peut envoyer à la place du fichier
+        return; }
     } catch (e) { if (e && e.name === "AbortError") return; }
     const url = URL.createObjectURL(fichier), a = document.createElement("a");
     a.href = url; a.download = nom; document.body.appendChild(a); a.click(); a.remove();
@@ -1249,7 +1250,7 @@
     const nom = `Carte_NOTAM_${new Date().toISOString().slice(0, 10)}.jpg`;
     const fichier = new File([blob], nom, { type: "image/jpeg" });
     try {
-      if (navigator.canShare && navigator.canShare({ files: [fichier] })) await navigator.share({ files: [fichier], title: "Carte NOTAM" });
+      if (navigator.canShare && navigator.canShare({ files: [fichier] })) await navigator.share({ files: [fichier] });
       else {
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");

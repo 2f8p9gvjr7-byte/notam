@@ -1,3 +1,8 @@
+# Q-code — version 4.9.66 (26/12/2026)
+
+- Partages (Mes zones, PDF, carte) : seul le fichier est envoyé. Avant, l'iPhone pouvait envoyer le titre à la place du fichier.
+- Contient aussi la lecture automatique des SUP (4.9.65), avec le dossier `api`.
+
 # Q-code — version 4.9.65 (26/12/2026)
 
 **SUP AIP : lecture automatique.** Nouveau fichier `api/supaip.js` (fonction Vercel), à publier avec le reste.
