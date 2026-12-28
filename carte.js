@@ -454,7 +454,7 @@
     try {
       const r = await fetch("api/supaip", { cache: "no-store", credentials: "omit", signal: stop.signal });
       const d = /json/.test(r.headers.get("content-type") || "") ? await r.json() : null;
-      if (!r.ok || !d || d.type !== "qcode-supaip") throw new Error(r.status === 404 || !d ? "fonction api/supaip.js absente du site" : d.erreur || "réponse " + r.status);
+      if (!r.ok || !d || d.type !== "qcode-supaip") throw new Error(r.status === 404 ? "fonction api/supaip.js absente du site" : d && d.erreur ? d.erreur : "réponse inattendue du site, code " + r.status);
       const lu = lireListeSUP(d.texte, supRef, auj(), true);
       if (lu.erreur) throw new Error(lu.erreur);
       if (!lu.complet) throw new Error("liste incomplète : " + lu.motifs.join(" ; "));

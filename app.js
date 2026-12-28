@@ -3,7 +3,7 @@ var toastTimer = null; // déclaré en tête : toast() peut servir dès le déma
    IMPORTANT : à chaque modification de l'appli, augmenter APP_VERSION ici
    ET VERSION dans sw.js (mêmes valeurs). C'est ce changement qui déclenche
    la mise à jour automatique sur les téléphones. */
-const APP_VERSION = "4.9.68";
+const APP_VERSION = "4.9.69";
 
 const $ = (s) => document.querySelector(s);
 document.getElementById("version").textContent = "Version " + APP_VERSION;
@@ -462,10 +462,9 @@ function htmlRTBAvide(r, t1, t2, entete) {
   if (sep && sep.sansDates && couvert == null)
     return `<div class="rtba-ligne rtba-attente">${IC("alerte")} <b>RTBA : aucune branche active</b> dans le texte collé séparément le ${fDate(azbaSepare.quand)}, mais il n'a pas de dates : vérifiez qu'il est bien du jour du vol.</div>`;
   const prod = entete && entete.production ? entete.production : Date.now();
-  const lendemainSoir = Date.UTC(new Date(prod).getUTCFullYear(), new Date(prod).getUTCMonth(), new Date(prod).getUTCDate() + 2);
-  if ((couvert != null && t1 > couvert) || (couvert == null && t1 >= lendemainSoir)) {
+  if ((couvert != null && t1 > couvert) || (couvert == null && !rtbaPublie(prod, t1))) {
     return `<div class="rtba-ligne rtba-attente">${IC("alerte")} <b>RTBA : activations pas encore publiées pour votre créneau.</b> `
-      + `Refaites le briefing SOFIA la veille au soir ou le matin du vol.`
+      + `Elles paraissent la veille à partir de 17 h : refaites le briefing SOFIA ce soir-là ou le matin du vol.`
       + (couvert != null ? `<br><small>Activations connues jusqu'au ${fDate(couvert)}.</small>` : "") + `</div>`;
   }
   if (couvert != null) return `<div class="rtba-ligne rtba-calme">${IC("coche")} RTBA : aucune branche active pendant votre vol.</div>`;

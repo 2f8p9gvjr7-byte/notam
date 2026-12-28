@@ -1127,6 +1127,15 @@ function rtbaDuBriefing(r, t1, t2) {
   return z;
 }
 
+/* 4.9.69 — les activations du RTBA paraissent la veille à partir de 17 h (heure de Paris).
+   Un briefing produit avant ne peut rien dire du RTBA du jour du vol. production, depart : horodatages ms. */
+function rtbaPublie(production, depart) {
+  const f = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" });
+  const paris = (t) => { const p = {}; f.formatToParts(new Date(t)).forEach((x) => { p[x.type] = x.value; }); return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour); };
+  const d = new Date(paris(depart));
+  return paris(production) >= Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - 1, 17);
+}
+
 /* 4.9.60 — Couloir NOTAM (testé par banc-notam.js).
    route = { pts: [{lat, lon}…], inconnus: [], local, rayonLocal } ou null si le trajet n'est pas connu.
    Règle : au moindre doute sur la route, RIEN n'est écarté et r.couloirMotif dit pourquoi. */
@@ -1345,4 +1354,4 @@ function nouveautesSup(liste, zones, types, lieux, vus, aujourdhui) {
   return r.filter((x) => !vu.has(x.cle));
 }
 
-if (typeof module !== "undefined") module.exports = { alerteSupAuto, nouveautesSup, lireListeSUP, numeroSup, typesSup, lieuxCites, lireLieux, etatSupZone, supHorsZones, cleSup, lireSauvegardeZones, comparerZones, appliquerCouloir, distancePointRoute, lireRTBA, lireRTBATexte, separerRTBA, rtbaDuBriefing, estRTBA, decoder, rechercher, chercherLexique, estNotamComplet, lireChamps, evaluerNotam, lireLimite, soleil, trierBriefing, decouperBriefing, plagesEntre, lireEntetePIB, SUJETS, ETATS, FAMILLES, LEXIQUE };
+if (typeof module !== "undefined") module.exports = { rtbaPublie, alerteSupAuto, nouveautesSup, lireListeSUP, numeroSup, typesSup, lieuxCites, lireLieux, etatSupZone, supHorsZones, cleSup, lireSauvegardeZones, comparerZones, appliquerCouloir, distancePointRoute, lireRTBA, lireRTBATexte, separerRTBA, rtbaDuBriefing, estRTBA, decoder, rechercher, chercherLexique, estNotamComplet, lireChamps, evaluerNotam, lireLimite, soleil, trierBriefing, decouperBriefing, plagesEntre, lireEntetePIB, SUJETS, ETATS, FAMILLES, LEXIQUE };

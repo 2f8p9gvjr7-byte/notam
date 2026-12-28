@@ -1,3 +1,10 @@
+# Q-code — version 4.9.69 (28/12/2026)
+
+- RTBA : un briefing fait avant 17 h pour un vol du lendemain affiche « activations pas encore publiées »,
+  au lieu de « aucun NOTAM RTBA dans ce briefing ».
+- Lecture automatique des SUP : « fonction absente » seulement si le dossier `api` manque vraiment ; sinon le code reçu est affiché.
+- Banc de tests : 140 cas.
+
 # Q-code — version 4.9.68 (26/12/2026)
 
 - Liste des SUP : une liste plus courte parce que des SUP sont arrivés à leur terme (31 décembre) n'est plus refusée.

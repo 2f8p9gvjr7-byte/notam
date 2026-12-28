@@ -1,5 +1,5 @@
 // Banc de tests du tri des NOTAM (codes.js). Usage : node banc.js [chemin/codes.js]
-// Lancer avec : node banc-notam.js  (doit afficher « 134/134 cas corrects » avant chaque nouvelle version)
+// Lancer avec : node banc-notam.js  (doit afficher « 140/140 cas corrects » avant chaque nouvelle version)
 const C = require(process.argv[2] || require("path").join(__dirname, "codes.js"));
 const U = (s) => { const [d, h] = s.split(" "); const [y, mo, j] = d.split("-").map(Number); const [hh, mm] = h.split(":").map(Number); return Date.UTC(y, mo - 1, j, hh, mm); };
 // Vol de référence : lun. 30/11/2026, départ 09:00 UTC, 2 h, plafond 6500 ft
@@ -272,6 +272,16 @@ if (require.main !== module) { module.exports = { pageSUP }; return; }
   const a = { essai: 1, ok: 0, erreur: "site du SIA injoignable" };
   rtCas("SUP 4.9.68 : un raté isolé ne déclenche pas d'alerte, trois oui", C.alerteSupAuto(Object.assign({ echecs: 1 }, a), null, J) === "" && C.alerteSupAuto(Object.assign({ echecs: 3 }, a), null, J) !== "");
   rtCas("SUP 4.9.68 : liste collée récemment, silence", C.alerteSupAuto(Object.assign({ echecs: 9 }, a), Object.assign({}, ref, { verifie: Date.now() }), J) === "");
+}
+// ---- 4.9.69 : publication du RTBA la veille à 17 h (heure de Paris) ----
+{
+  const p = (a, b) => C.rtbaPublie(U(a), U(b));
+  rtCas("RTBA publié ? briefing du matin pour le lendemain : non", !p("2026-12-28 07:50", "2026-12-29 08:00"));
+  rtCas("RTBA publié ? briefing de la veille à 16 h 59 : non, à 17 h : oui", !p("2026-12-28 15:59", "2026-12-29 08:00") && p("2026-12-28 16:00", "2026-12-29 08:00"));
+  rtCas("RTBA publié ? briefing du matin même : oui", p("2026-12-29 06:00", "2026-12-29 08:00"));
+  rtCas("RTBA publié ? dans une semaine : non", !p("2026-12-28 18:00", "2027-01-05 08:00"));
+  rtCas("RTBA publié ? heure d'été", !p("2026-07-06 14:59", "2026-07-07 08:00") && p("2026-07-06 15:00", "2026-07-07 08:00"));
+  rtCas("RTBA publié ? passage de l'année", p("2026-12-31 17:00", "2027-01-01 09:00") && !p("2026-12-31 10:00", "2027-01-01 09:00"));
 }
 console.log(`${ok}/${CAS.length + 3 + nbRt} cas corrects`);
 ko.forEach((k) => console.log("  ✗ " + k));
