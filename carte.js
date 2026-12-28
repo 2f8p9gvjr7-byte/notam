@@ -447,6 +447,7 @@
   /* --- lecture automatique (4.9.65) : /api/supaip, fonction du même site --- */
   let supAuto = { essai: 0, ok: 0, erreur: "" }, supVus = [], supEnCours = false;
   try { supAuto = Object.assign(supAuto, JSON.parse(localStorage.getItem("cSupAuto") || "{}")); const v = JSON.parse(localStorage.getItem("cSupVus") || "[]"); if (Array.isArray(v)) supVus = v; } catch (e) {}
+  if (supAuto.v !== APP_VERSION) supAuto = Object.assign(supAuto, { v: APP_VERSION, essai: 0, erreur: "", echecs: 0 });   // 4.9.70 : nouvel essai dès la mise à jour
   async function lireSupAuto(force) {
     if (supEnCours || (!force && (!navigator.onLine || Date.now() - supAuto.ok < 6 * 3600000 || Date.now() - supAuto.essai < 30 * 60000))) return;
     supEnCours = true; supAuto.essai = Date.now(); supAuto.erreur = "";

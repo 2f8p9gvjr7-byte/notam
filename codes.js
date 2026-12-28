@@ -1228,9 +1228,15 @@ function lireListeSUP(texte, ref, aujourdhui, auto) {
   const T = String(texte || "").slice(0, 2000000).normalize("NFC").replace(/[\u00a0\u202f\u2009]/g, " ").replace(/<\/?p>/gi, " ").replace(/\\'/g, "'");
   const titre = T.match(/liste des sup aip\s+([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ\-]*)/i);
   if (titre && normSup(titre[1]) !== "METROPOLE") return { erreur: `Ce n'est pas la liste Métropole, mais « ${titre[1]} ».` };
-  const tetes = [], re = /(^|[^\d\/])(\d{1,3})\s*\/\s*(20\d{2})\s*[-–—]\s/g;
+  // 4.9.70 — sur la vraie page, le tiret après le numéro est décoratif et ne se copie pas : il est facultatif.
+  // Un numéro cité dans un titre (« renouvellement du SUP AIP 187/2025 ») n'ouvre pas une nouvelle ligne.
+  const tetes = [], re = /(^|[^\d\/])(?:(\d{1,3})\s*\/\s*(20\d{2})\s*[-–—]\s|(\d{3})\/(20\d{2})(?=\s))/g;
   let m;
-  while ((m = re.exec(T))) tetes.push({ a: m.index + m[1].length, b: re.lastIndex, num: +m[2], an: +m[3] });
+  while ((m = re.exec(T))) {
+    const a = m.index + m[1].length;
+    if (/\b(?:SUP|AIP|AIRAC AMDT|n°)\s*$/i.test(T.slice(Math.max(0, a - 14), a)) && !/SUP AIP METROPOLE\s*$/i.test(T.slice(Math.max(0, a - 20), a))) continue;
+    tetes.push({ a, b: re.lastIndex, num: +(m[2] || m[4]), an: +(m[3] || m[5]) });
+  }
   const par = new Map(), illisibles = new Set();
   let finLignes = 0;
   tetes.forEach((t, i) => {

@@ -1,3 +1,10 @@
+# Q-code — version 4.9.70 (28/12/2026)
+
+- Liste des SUP : la page réelle du SIA ne transmet pas le tiret après le numéro ; il est maintenant facultatif
+  (lecture automatique et collage à la main).
+- Nouvel essai de lecture automatique dès qu'une mise à jour est installée.
+- Banc de tests : 146 cas.
+
 # Q-code — version 4.9.69 (28/12/2026)
 
 - RTBA : un briefing fait avant 17 h pour un vol du lendemain affiche « activations pas encore publiées »,

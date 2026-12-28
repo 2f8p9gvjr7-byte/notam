@@ -1,5 +1,5 @@
 // Banc de tests du tri des NOTAM (codes.js). Usage : node banc.js [chemin/codes.js]
-// Lancer avec : node banc-notam.js  (doit afficher « 140/140 cas corrects » avant chaque nouvelle version)
+// Lancer avec : node banc-notam.js  (doit afficher « 146/146 cas corrects » avant chaque nouvelle version)
 const C = require(process.argv[2] || require("path").join(__dirname, "codes.js"));
 const U = (s) => { const [d, h] = s.split(" "); const [y, mo, j] = d.split("-").map(Number); const [hh, mm] = h.split(":").map(Number); return Date.UTC(y, mo - 1, j, hh, mm); };
 // Vol de référence : lun. 30/11/2026, départ 09:00 UTC, 2 h, plafond 6500 ft
@@ -282,6 +282,19 @@ if (require.main !== module) { module.exports = { pageSUP }; return; }
   rtCas("RTBA publié ? dans une semaine : non", !p("2026-12-28 18:00", "2027-01-05 08:00"));
   rtCas("RTBA publié ? heure d'été", !p("2026-07-06 14:59", "2026-07-07 08:00") && p("2026-07-06 15:00", "2026-07-07 08:00"));
   rtCas("RTBA publié ? passage de l'année", p("2026-12-31 17:00", "2027-01-01 09:00") && !p("2026-12-31 10:00", "2027-01-01 09:00"));
+}
+// ---- 4.9.70 : texte réel renvoyé par la page du SIA (sans tiret après le numéro, sur une seule ligne) ----
+{
+  const J = "2026-12-28", nu = (o) => pageSUP(Object.assign({ ligne: (l) => l.txt.replace(/(\d{3}\/20\d\d) - /, "$1 ").replace(/\uf1c1|\uf08e/g, "") }, o)).replace(/\s+/g, " ");
+  const l = C.lireListeSUP("The store will not work correctly when cookies are disabled. " + nu(), null, J, true), s = (n, a) => l.sups.find((x) => x.num === n && x.an === a);
+  rtCas("SUP 4.9.70 : page réelle sans tiret, 117 SUP", l.nb === 117 && l.complet && !l.illisibles.length);
+  rtCas("SUP 4.9.70 : première ligne, collée à la date de la liste", s(274, 2026).debut === "2027-01-01" && l.maj === "2026-12-24");
+  rtCas("SUP 4.9.70 : titre et dates du 261", /^Création à titre.*\(02\)$/.test(s(261, 2026).titre) && s(261, 2026).fin === "2027-12-31");
+  const cite = C.lireListeSUP(nu().replace("SUP AIP 187/25", "SUP AIP 187/2025"), null, J, true);
+  rtCas("SUP 4.9.70 : numéro cité dans un titre ignoré", cite.nb === 117 && !cite.sups.some((x) => x.num === 187 && x.an === 2025) && cite.sups.find((x) => x.num === 211).fin === "2027-04-08");
+  const abime = C.lireListeSUP(nu().replace("Valide du 2025-09-29 au 2026-12-31", ""), null, J, true);
+  rtCas("SUP 4.9.70 : ligne sans dates, pas de dates empruntées à la suivante", !abime.sups.some((x) => x.num === 167 && x.an === 2025) && abime.illisibles.includes(2025167));
+  rtCas("SUP 4.9.70 : collage à la main, avec retours à la ligne et sans tiret", C.lireListeSUP(pageSUP({ ligne: (x) => x.txt.replace(/(\d{3}\/20\d\d) - /, "$1 ") }), null, J).complet);
 }
 console.log(`${ok}/${CAS.length + 3 + nbRt} cas corrects`);
 ko.forEach((k) => console.log("  ✗ " + k));
