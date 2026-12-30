@@ -2026,6 +2026,12 @@
     const Y = (ft) => hh + (H - hh - bas) * (1 - Math.min(ft, yMax) / yMax);
     let svg = `<svg viewBox="0 0 ${W} ${H}" class="profil-svg" role="img" aria-label="Coupe verticale de la route">`;
     for (let f = 0; f <= yMax; f += yMax > 8000 ? 2000 : 1000) svg += `<line x1="${g}" x2="${W - d}" y1="${Y(f)}" y2="${Y(f)}" class="pf-grille"/><text x="${g - 3}" y="${Y(f) + 3}" class="pf-ax" text-anchor="end">${f ? f / 1000 + "k" : "0"}</text>`;
+    // 4.9.74 — limites en FL ramenées en altitude au QNH prévu ; demandé seulement si un plancher en FL est proche du plafond
+    const qnh = window.qnhVol ? window.qnhVol() : null;
+    if (window.demanderQNH && blocs.some((bl) => bl.lim.b.fl && bl.lim.b.v > altVol && bl.lim.b.v <= altVol + 2000)) window.demanderQNH();
+    const auQNH = (l) => (l.fl && qnh ? { v: Math.max(0, Math.round(altitudeDuFL(l.v, qnh.hpa) / 100) * 100), fl: true, nom: "FL" + String(l.v / 100).padStart(3, "0") } : l);
+    let flConverti = false;
+    blocs.forEach((bl) => { bl.lim = { b: auQNH(bl.lim.b), h: auQNH(bl.lim.h) }; if (bl.lim.b.nom || bl.lim.h.nom) flConverti = true; });
     blocs.sort((a, b) => (b.lim.h.v - b.lim.b.v) - (a.lim.h.v - a.lim.b.v));
     blocs.forEach((bl, k) => {
       const x1 = X(bl.iv[0]), x2 = Math.max(X(bl.iv[1]), x1 + 3), y1 = Y(bl.lim.h.v), y2 = Y(bl.lim.b.v);
@@ -2071,7 +2077,7 @@
     const traverse = new Set(blocs.filter((bl) => bl.lim.b.v <= altVol && !(bl.lim.b.sol && bl.lim.b.v > 0 && bl.lim.b.v > altVol)).map((bl) => bl.type + bl.nom));   // un NOTAM traversé deux fois compte une fois
     boite.hidden = false;
     // 4.9.55 — toucher : tous les blocs sous le doigt ; s'il y en a plusieurs, on propose le choix
-    const lim = (x) => (x.v >= 99999 ? "illimité" : x.v === 0 && x.sol ? "sol" : x.v.toLocaleString("fr-FR") + " ft" + (x.sol ? " sol" : ""));
+    const lim = (x) => (x.v >= 99999 ? "illimité" : x.v === 0 && x.sol ? "sol" : (x.nom ? x.nom + " (≈ " : "") + x.v.toLocaleString("fr-FR") + " ft" + (x.nom ? ")" : "") + (x.sol ? " sol" : ""));
     const ouvrirBloc = (bl) => {
       if (bl.type === "notam") montrer(+bl.nom);
       else toast(`${bl.type === "rtba" ? "RTBA " : ""}${bl.nom} : ${lim(bl.lim.b)} → ${lim(bl.lim.h)}`, 4000);
@@ -2090,7 +2096,7 @@
       barre.innerHTML = `<span>Plusieurs ici :</span>` + ici.map(({ bl, k }) => `<button data-choix="${k}" style="border-color:${bl.c};color:${bl.c}">${esc(bl.nom)}</button>`).join("");
     };
     boite.classList.toggle("replie", coupeRepliee);
-    boite.innerHTML = `<button class="profil-titre" aria-expanded="${!coupeRepliee}"><span>${blocs.length ? `Coupe · <b>${traverse.size}</b> à votre altitude ou dessous` : "Coupe verticale · rien sur la route"}</span><small>sans relief</small><i>${coupeRepliee ? "▴" : "▾"}</i></button><div class="profil-choix" hidden></div>${svg}`;
+    boite.innerHTML = `<button class="profil-titre" aria-expanded="${!coupeRepliee}"><span>${blocs.length ? `Coupe · <b>${traverse.size}</b> à votre altitude ou dessous` : "Coupe verticale · rien sur la route"}</span><small>${flConverti ? "QNH " + Math.round(qnh.hpa) : "sans relief"}</small><i>${coupeRepliee ? "▴" : "▾"}</i></button><div class="profil-choix" hidden></div>${svg}`;
     boite.querySelector(".profil-titre").addEventListener("click", (e) => {
       e.stopPropagation();
       coupeRepliee = !coupeRepliee;

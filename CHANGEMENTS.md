@@ -1,3 +1,13 @@
+# Q-code — version 4.9.74 (30/12/2026)
+
+**Planchers en niveau de vol : le QNH est récupéré tout seul.**
+- Si un NOTAM commence en FL juste au-dessus du plafond, l'appli lit la pression prévue à l'heure du vol le long de la route (Open-Meteo, gratuit, sans clé) et calcule l'altitude réelle. Elle retient la pression la plus basse, avec une marge selon l'échéance.
+- Le NOTAM affiche le résultat (« FL070 = environ 6 300 ft au QNH 990 : sous votre plafond ») ; au-dessus, il est écarté avec l'altitude calculée.
+- Coupe verticale : les limites en FL sont placées à leur altitude réelle quand le QNH est connu.
+- Sans réseau, ou vol dans plus de 4 jours : marge de 1 000 ft (4.9.73), et saisie du QNH possible.
+- Envoyé à Open-Meteo : points de la route arrondis à 0,1° et heure du vol, seulement quand c'est utile.
+- Banc de tests : 163 cas.
+
 # Q-code — version 4.9.73 (30/12/2026)
 
 Exactitude du tri par altitude :

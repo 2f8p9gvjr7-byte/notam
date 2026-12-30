@@ -1,5 +1,5 @@
 // Banc de tests du tri des NOTAM (codes.js). Usage : node banc.js [chemin/codes.js]
-// Lancer avec : node banc-notam.js  (doit afficher « 155/155 cas corrects » avant chaque nouvelle version)
+// Lancer avec : node banc-notam.js  (doit afficher « 163/163 cas corrects » avant chaque nouvelle version)
 const C = require(process.argv[2] || require("path").join(__dirname, "codes.js"));
 const U = (s) => { const [d, h] = s.split(" "); const [y, mo, j] = d.split("-").map(Number); const [hh, mm] = h.split(":").map(Number); return Date.UTC(y, mo - 1, j, hh, mm); };
 // Vol de référence : lun. 30/11/2026, départ 09:00 UTC, 2 h, plafond 6500 ft
@@ -309,6 +309,19 @@ if (require.main !== module) { module.exports = { pageSUP }; return; }
   const L = C.limitePied;
   rtCas("Limite en mètres", L("300M AGL").v === 984 && L("300M AGL").sol && L("150 M ASFC").v === 492);
   rtCas("Limite en pieds, FL, sol, illimité", L("3500 ft AMSL").v === 3500 && !L("3500 ft AMSL").sol && L("FL065").fl && L("800FT AGL").sol && L("SFC").v === 0 && L("UNL").v === 99999 && L("") === null);
+}
+// ---- 4.9.74 : QNH prévu, altitude réelle des FL ----
+{
+  const t = (fl, hpa, marge = 2) => { const r = C.trierBriefing(N({ q: `LFEE/QRTCA/IV/BO/W/${fl}/115/4830N00630E005`, f: "FL" + fl, g: "FL115" }), DEP, DUR, ALT, { hpa, marge }); return r.garder.length ? "lire" : r.ecarter.altitude.length ? "haut" : "?"; };
+  rtCas("QNH 990 : FL070 sous 6500 ft → à lire ; FL075 → écarté", t("070", 990) === "lire" && t("075", 990) === "haut");
+  rtCas("QNH 1013 et 1030 : FL070 → écarté", t("070", 1013) === "haut" && t("070", 1030) === "haut");
+  rtCas("QNH 970 : FL076 → à lire (au-delà de la marge fixe)", t("076", 970) === "lire");
+  rtCas("QNH 1035 : FL065 au plafond reste à lire", t("065", 1035) === "lire");
+  rtCas("QNH 996 : la marge de prévision garde le NOTAM", t("070", 996, 0) === "haut" && t("070", 996, 2) === "lire");
+  const T = DEP / 1000, js = (v) => ({ hourly: { time: [0, 1, 2, 3].map((i) => T + 3600 * i), pressure_msl: v } }), fin = DEP + 2 * 3600000;
+  rtCas("Pressions : la plus basse de la route", C.lirePressions([js([1000, 999, 998, 997]), js([1001, 995.2, 996, 999])], DEP, fin) === 995.2);
+  rtCas("Pressions : valeur manquante, absurde, vol non couvert, réponse d'erreur → rien", C.lirePressions(js([1000, null, 998, 997]), DEP, fin) === null && C.lirePressions(js([1000, 99, 998, 997]), DEP, fin) === null && C.lirePressions(js([1000, 999, 998, 997]), DEP, DEP + 9 * 3600000) === null && C.lirePressions({ error: true }, DEP, fin) === null);
+  rtCas("Prévision : marge selon l'échéance, rien au-delà de 4 jours", C.margePression(DEP, DEP - 3600000) === 2 && C.margePression(DEP, DEP - 40 * 3600000) === 4 && C.margePression(DEP, DEP - 90 * 3600000) === 6 && C.margePression(DEP, DEP - 100 * 3600000) === null);
 }
 console.log(`${ok}/${CAS.length + 3 + nbRt} cas corrects`);
 ko.forEach((k) => console.log("  ✗ " + k));

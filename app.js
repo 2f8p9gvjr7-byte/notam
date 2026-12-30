@@ -3,7 +3,7 @@ var toastTimer = null; // déclaré en tête : toast() peut servir dès le déma
    IMPORTANT : à chaque modification de l'appli, augmenter APP_VERSION ici
    ET VERSION dans sw.js (mêmes valeurs). C'est ce changement qui déclenche
    la mise à jour automatique sur les téléphones. */
-const APP_VERSION = "4.9.73";
+const APP_VERSION = "4.9.74";
 
 const $ = (s) => document.querySelector(s);
 document.getElementById("version").textContent = "Version " + APP_VERSION;
@@ -542,6 +542,74 @@ $("#btnAnnuler").addEventListener("click", () => {
   tTexte.value = t; trier();
   if (window.majCarte && document.getElementById("tab-carte").classList.contains("actif")) window.majCarte();
 });
+/* 4.9.74 — QNH prévu pour le vol (Open-Meteo), seulement si un NOTAM ou une zone en FL est proche du plafond.
+   Envoyé : les points de la route arrondis à 0,1° (environ 10 km) et l'heure du vol. Rien d'autre. */
+const Qnh = {
+  mem: null, essai: null,
+  cle(t1, t2) { return (typeof window.sigRoute === "function" ? window.sigRoute() : "") + "|" + t1 + "|" + t2; },
+  lire(t1, t2) {
+    if (!this.mem) { try { this.mem = JSON.parse(localStorage.getItem("qnhVol") || "null"); } catch (e) {} }
+    const m = this.mem;
+    if (!m || m.cle !== this.cle(t1, t2) || !(m.hpa > 930 && m.hpa < 1060)) return null;
+    if (!m.saisi && Date.now() - m.quand > 12 * 3600000) return null;   // prévision trop vieille
+    return m;
+  },
+  garder(m) { this.mem = m; try { localStorage.setItem("qnhVol", JSON.stringify(m)); } catch (e) {} },
+  async demander(t1, t2) {
+    const cle = this.cle(t1, t2), m = this.lire(t1, t2), marge = margePression(t1, Date.now());
+    if (m && (m.saisi || Date.now() - m.quand < 3 * 3600000)) return;
+    if (this.essai && this.essai.cle === cle && Date.now() - this.essai.quand < 10 * 60000) return;
+    const rt = typeof window.routeCouloir === "function" ? window.routeCouloir() : null;
+    if (marge == null || t2 < Date.now() - 86400000 || !rt || !rt.pts.length || (rt.inconnus && rt.inconnus.length)) return;
+    this.essai = { cle, quand: Date.now() };
+    // points de la route + milieu de chaque branche
+    const P = [];
+    rt.pts.forEach((p, i) => { if (i) P.push([(p.lat + rt.pts[i - 1].lat) / 2, (p.lon + rt.pts[i - 1].lon) / 2]); P.push([p.lat, p.lon]); });
+    const uniques = [...new Set(P.map((p) => p[0].toFixed(1) + "," + p[1].toFixed(1)))].slice(0, 25).map((x) => x.split(","));
+    const h = (t) => new Date(t).toISOString().slice(0, 13) + ":00";
+    const url = "https://api.open-meteo.com/v1/forecast?latitude=" + uniques.map((x) => x[0]).join(",") + "&longitude=" + uniques.map((x) => x[1]).join(",") +
+      "&hourly=pressure_msl&timeformat=unixtime&timezone=GMT&start_hour=" + h(t1) + "&end_hour=" + h(t2 + 3600000);
+    let hpa = null;
+    const stop = new AbortController(), minuteur = setTimeout(() => stop.abort(), 12000);
+    try { const rep = await fetch(url, { signal: stop.signal }); if (rep.ok) hpa = lirePressions(await rep.json(), t1, t2); } catch (e) {}
+    clearTimeout(minuteur);
+    if (this.essai) this.essai.fini = true;
+    if (this.cle(t1, t2) !== cle) return;                              // vol changé entre-temps
+    if (hpa != null) this.garder({ cle, hpa: Math.round(hpa * 10) / 10, marge, quand: Date.now() });
+    this.refaire();
+  },
+  refaire() { trier(); if (typeof window.rafraichirCarte === "function") window.rafraichirCarte(); },
+  html(t1, t2, nb) {
+    if (!nb) return "";
+    const m = this.lire(t1, t2), qui = nb > 1 ? `${nb} NOTAM commencent` : "1 NOTAM commence";
+    const saisie = `<span class="qnh-saisie"><input id="qnhVal" type="number" inputmode="numeric" min="940" max="1055" placeholder="QNH" aria-label="QNH en hPa"><button id="qnhOk">OK</button></span>`;
+    if (m) return `<div class="creneau" id="qnhLigne">${IC("avion")}<span>QNH ${m.saisi ? "saisi" : "prévu pour votre vol"} : <b>${Math.round(m.hpa)} hPa</b>${m.saisi ? "" : ` (<a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, le plus bas sur la route)`}. Appliqué aux planchers en FL. <a href="#" id="qnhChanger">${m.saisi ? "Revenir à la prévision" : "Corriger"}</a>${m.saisi ? "" : `<span id="qnhZone" hidden>${saisie}</span>`}</span></div>`;
+    const enCours = this.essai && this.essai.cle === this.cle(t1, t2) && Date.now() - this.essai.quand < 13000 && !this.essai.fini;
+    const loin = margePression(t1, Date.now()) == null;
+    return `<div class="creneau" id="qnhLigne">${IC("alerte")}<span>${qui} en FL juste au-dessus de votre plafond. ${loin ? "QNH pas encore prévisible (vol dans plus de 4 jours)" : enCours ? "Recherche du QNH…" : "QNH non récupéré"} : marge de 1 000 ft appliquée. ${enCours ? "" : saisie}</span></div>`;
+  },
+  brancher(zone, t1, t2) {
+    const ok = zone.querySelector("#qnhOk"), val = zone.querySelector("#qnhVal"), ch = zone.querySelector("#qnhChanger");
+    if (ok) {
+      const valider = () => {
+        const v = +val.value;
+        if (!(v >= 940 && v <= 1055)) { toast("QNH entre 940 et 1055 hPa", 3000); return; }
+        this.garder({ cle: this.cle(t1, t2), hpa: v, marge: 2, quand: Date.now(), saisi: true }); this.refaire();
+      };
+      ok.addEventListener("click", valider);
+      val.addEventListener("keydown", (e) => { if (e.key === "Enter") valider(); });
+    }
+    if (ch) ch.addEventListener("click", (e) => {
+      e.preventDefault();
+      if (this.mem && this.mem.saisi) { this.garder(null); this.essai = null; this.refaire(); return; }
+      zone.querySelector("#qnhZone").hidden = false; val.focus();
+    });
+  },
+};
+/* pour la coupe verticale (carte.js) */
+window.qnhVol = () => (dernierTri ? Qnh.lire(dernierTri.t1, dernierTri.t2) : null);
+window.demanderQNH = () => { if (dernierTri) Qnh.demander(dernierTri.t1, dernierTri.t2); };
+
 function trier() {
   try { trierInterne(); if (typeof majPliage === "function") majPliage(); }
   catch (err) {
@@ -565,7 +633,8 @@ function trierInterne() {
   const dur = +tDur.value, alt = +tAlt.value || 99999;
   if (isNaN(dep)) { zone.innerHTML = `<div class="erreur">${entete ? "Indiquez l'heure de départ." : "Heure de départ introuvable dans le texte collé : touchez « Départ maintenant » ou réglez-la ci-dessus. Si le problème revient, vérifiez que vous avez copié la page du briefing (liste des NOTAM) et pas le formulaire."}</div>`; return; }
 
-  const r = trierBriefing(texte, dep, dur, alt);
+  const r = trierBriefing(texte, dep, dur, alt, Qnh.lire(dep, dep + dur * 60000));
+  if (r.besoinQNH) Qnh.demander(dep, dep + dur * 60000);
   if (!r.total) {
     zone.innerHTML = `<div class="erreur">Aucun NOTAM reconnu. Copiez la page SOFIA en entier (les numéros du type LFFA-R1234/26 doivent apparaître).</div>`;
     return;
@@ -602,6 +671,7 @@ function trierInterne() {
     ${entete && entete.production && Date.now() - entete.production > 12 * 3600000 ? `<div class="creneau vieux">${IC("alerte")}Briefing produit il y a ${Math.round((Date.now() - entete.production) / 3600000) >= 48 ? Math.floor((Date.now() - entete.production) / 86400000) + " jours" : Math.round((Date.now() - entete.production) / 3600000) + " h"} : refaites-le sur SOFIA avant de voler.</div>` : ""}
     ${!cNm && r.garder.length > 20 ? `<button class="cn-astuce" id="cnAstuce">${IC("route")}<span><b>${r.garder.length} NOTAM à lire</b> : réduisez la liste avec le <b>Couloir NOTAM</b> (5 NM par exemple)</span></button>` : ""}
     ${etatCouloir}
+    ${Qnh.html(dep, dep + dur * 60000, r.besoinQNH)}
     <!--RTBA-->
     <details class="bilan-details"><summary>Détails</summary>
     ${entete && (entete.de || entete.vers) ? `<div class="creneau">${IC("route")}Briefing SOFIA ${esc(entete.de || "")} → ${esc(entete.vers || "")}${entete.production ? " · produit le " + fDate(entete.production) : ""}</div>` : ""}
@@ -628,7 +698,7 @@ function trierInterne() {
     html += `<details class="ecartes"><summary>${esc(RAISONS[cle])} (${arr.length})</summary>${arr.map((n) => {
       let raison = "";
       if (cle === "couloir" && n.horsCouloir != null) raison = `À ${n.horsCouloir < 10 ? n.horsCouloir.toFixed(1).replace(".", ",") : Math.round(n.horsCouloir)} NM de votre ${routeC && routeC.local ? "zone de vol local" : "route"} (bord du cercle)`;
-      if (cle === "altitude" && n.basFt) raison = `Commence à ${n.basFt.toLocaleString("fr-FR")} ft environ`;
+      if (cle === "altitude" && n.basFt) raison = n.basFL ? `Commence au ${n.basFL}, environ ${n.basFt.toLocaleString("fr-FR")} ft au QNH du vol` : `Commence à ${n.basFt.toLocaleString("fr-FR")} ft environ`;
       if (cle === "creneau") {
         const st = evaluerNotam(n, trier.t1);
         const p = st.prochaines && st.prochaines[0];
@@ -644,6 +714,7 @@ function trierInterne() {
     try { d.open = localStorage.getItem(cle) === "1"; } catch (e) {}
     d.addEventListener("toggle", () => { try { localStorage.setItem(cle, d.open ? "1" : "0"); } catch (e) {} });
   });
+  Qnh.brancher(zone, dep, dep + dur * 60000);
   const ast = zone.querySelector("#cnAstuce");
   if (ast) ast.addEventListener("click", () => { const c = $("#tCouloir"); c.closest("label").scrollIntoView({ behavior: "smooth", block: "center" }); c.closest("label").classList.add("cn-flash"); setTimeout(() => { c.closest("label").classList.remove("cn-flash"); c.focus(); }, 700); });
   const det = zone.querySelector(".bilan-details");

@@ -1006,8 +1006,34 @@ function limitePied(t) {
   return null;
 }
 
-/* Classe chaque NOTAM : à lire, ou écarté avec une raison. */
-function trierBriefing(texte, depart, dureeMin, altMax) {
+/* 4.9.74 — niveau de vol → altitude (ft) au QNH donné. 28 ft par hPa : valeur prudente en basse couche. */
+const altitudeDuFL = (pieds, qnh) => pieds - (1013.25 - qnh) * 28;
+
+/* Réponse d'Open-Meteo (un ou plusieurs points, heure par heure) → QNH le plus bas entre a et b (ms), ou null.
+   Le plus bas = le plus prudent : c'est là que les FL descendent le plus. Une valeur manquante ou absurde annule tout. */
+function lirePressions(json, a, b) {
+  let min = Infinity;
+  for (const p of Array.isArray(json) ? json : [json]) {
+    const h = p && p.hourly; if (!h || !Array.isArray(h.time) || !Array.isArray(h.pressure_msl)) return null;
+    let nb = 0;
+    for (let i = 0; i < h.time.length; i++) {
+      const t = h.time[i] * 1000; if (t < a - 3600000 || t > b + 3600000) continue;
+      const v = h.pressure_msl[i];
+      if (typeof v !== "number" || !(v > 930 && v < 1060)) return null;
+      nb++; min = Math.min(min, v);
+    }
+    if (nb < Math.floor((b - a) / 3600000) + 1) return null;      // le vol n'est pas couvert en entier
+  }
+  return isFinite(min) ? min : null;
+}
+/* Marge (hPa) selon l'échéance de la prévision ; null au-delà de 4 jours (trop incertain) */
+function margePression(depart, maintenant) {
+  const h = (depart - maintenant) / 3600000;
+  return h <= 24 ? 2 : h <= 48 ? 4 : h <= 96 ? 6 : null;
+}
+
+/* Classe chaque NOTAM : à lire, ou écarté avec une raison. qnh = { hpa, marge } ou null si inconnu. */
+function trierBriefing(texte, depart, dureeMin, altMax, qnh) {
   const t1 = depart, t2 = depart + dureeMin * 60000;
   const blocs = decouperBriefing(texte);
   const res = { total: blocs.length, garder: [], ecarter: { tt: [], creneau: [], altitude: [], ifr: [], admin: [], checklist: [] } };
@@ -1038,8 +1064,15 @@ function trierBriefing(texte, depart, dureeMin, altMax) {
       // 4.9.73 — un niveau de vol n'est pas une altitude : par basse pression, FL070 peut être sous 6 500 ft.
       // On écarte si le plancher réel F) est au-dessus du plafond (avec 1 000 ft de marge s'il est en FL ou absent).
       const F = limitePied(n.champs.F), plancher = F ? F.v : bas * 100, enFL = !F || F.fl;
-      if (plancher > altMax + (enFL ? 1000 : 0)) { n.basFt = plancher; res.ecarter.altitude.push(n); continue; }
-      n.avisAlt = enFL && plancher > altMax ? `⚠ Commence au FL${String(Math.round(plancher / 100)).padStart(3, "0")} : par basse pression, il peut être sous votre plafond`
+      const nomFL = "FL" + String(Math.round(plancher / 100)).padStart(3, "0");
+      if (enFL && plancher > altMax && plancher <= altMax + 2000) res.besoinQNH = (res.besoinQNH || 0) + 1;
+      // 4.9.74 — QNH connu : altitude calculée ; sinon marge fixe de 1 000 ft
+      const reel = enFL && qnh ? altitudeDuFL(plancher, qnh.hpa) : null, vers = reel == null ? 0 : Math.round(reel / 100) * 100;
+      const dessus = reel != null ? altitudeDuFL(plancher, qnh.hpa - qnh.marge) > altMax : plancher > altMax + (enFL ? 1000 : 0);
+      if (dessus && plancher > altMax) { n.basFt = reel != null ? vers : plancher; if (reel != null) n.basFL = nomFL; res.ecarter.altitude.push(n); continue; }
+      n.avisAlt = enFL && plancher > altMax ? (reel != null
+        ? `⚠ ${nomFL} = environ ${vers.toLocaleString("fr-FR")} ft au QNH ${Math.round(qnh.hpa)} : ${reel <= altMax ? "sous votre plafond" : "juste au-dessus de votre plafond"}`
+        : `⚠ Commence au ${nomFL} : par basse pression, il peut être sous votre plafond`)
         : "⚠ Plancher différent entre la ligne Q et la ligne F : à vérifier";
     }
 
@@ -1379,4 +1412,4 @@ function nouveautesSup(liste, zones, types, lieux, vus, aujourdhui) {
   return r.filter((x) => !vu.has(x.cle));
 }
 
-if (typeof module !== "undefined") module.exports = { limitePied, rtbaPublie, alerteSupAuto, nouveautesSup, lireListeSUP, numeroSup, typesSup, lieuxCites, lireLieux, etatSupZone, supHorsZones, cleSup, lireSauvegardeZones, comparerZones, appliquerCouloir, distancePointRoute, lireRTBA, lireRTBATexte, separerRTBA, rtbaDuBriefing, estRTBA, decoder, rechercher, chercherLexique, estNotamComplet, lireChamps, evaluerNotam, lireLimite, soleil, trierBriefing, decouperBriefing, plagesEntre, lireEntetePIB, SUJETS, ETATS, FAMILLES, LEXIQUE };
+if (typeof module !== "undefined") module.exports = { altitudeDuFL, lirePressions, margePression, limitePied, rtbaPublie, alerteSupAuto, nouveautesSup, lireListeSUP, numeroSup, typesSup, lieuxCites, lireLieux, etatSupZone, supHorsZones, cleSup, lireSauvegardeZones, comparerZones, appliquerCouloir, distancePointRoute, lireRTBA, lireRTBATexte, separerRTBA, rtbaDuBriefing, estRTBA, decoder, rechercher, chercherLexique, estNotamComplet, lireChamps, evaluerNotam, lireLimite, soleil, trierBriefing, decouperBriefing, plagesEntre, lireEntetePIB, SUJETS, ETATS, FAMILLES, LEXIQUE };

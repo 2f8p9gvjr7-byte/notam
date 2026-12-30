@@ -817,3 +817,9 @@ h1 { color: #b86200; }
 /* carte peu haute (petit téléphone, téléphone couché) : boutons sur deux colonnes */
 .ofm-map.basse .leaflet-bar.ofm-boutons { flex-flow: row wrap; justify-content: flex-end; width: 96px; }
 .ofm-map.basse .carte-creneau { left: 62px; transform: none; max-width: calc(100% - 180px); }
+
+/* 4.9.74 — QNH du vol */
+#qnhLigne a { color: var(--bleu); display: inline-block; padding: 4px 2px; }
+.qnh-saisie { display: flex; gap: 8px; margin-top: 6px; }
+.qnh-saisie input { width: 110px; min-height: 44px; border: 1px solid var(--bord); border-radius: 10px; padding: 0 10px; background: #fff; color: var(--texte); }
+.qnh-saisie button { min-width: 56px; min-height: 44px; border: 0; border-radius: 10px; background: var(--bleu); color: #fff; font-weight: 700; }
