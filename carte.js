@@ -727,7 +727,7 @@
   /* Créneau du vol affiché en haut des cartes (touchez-le pour le modifier dans Trier) */
   function texteCreneau() {
     const d = typeof dernierTri !== "undefined" && dernierTri ? dernierTri : null;
-    if (!d || !d.t1) return { html: "🕐 Aucun créneau : réglez le vol dans <b>Briefing</b>", passe: false };
+    if (!d || !d.t1) return { html: "🕐 Aucun vol réglé · <b>Briefing</b>", passe: false };
     const passe = d.t2 < Date.now();
     const alt = d.alt ? ` · ≤ ${Number(d.alt).toLocaleString("fr-FR")} ft` : "";
     const prod = d.entete && d.entete.production;
@@ -1281,6 +1281,9 @@
       minZoom: 6, maxZoom: 14, minNativeZoom: 7, maxNativeZoom: 12,
       attribution: '© <a href="https://www.openflightmaps.org" target="_blank" rel="noopener">open flightmaps</a> (OFMA General Users\' License)'
     }).addTo(ofm);
+    // 4.9.71 — crédits des cartes sortis de l'image, tout en bas (ils restent obligatoires)
+    ofm.attributionControl.setPrefix(false);
+    document.getElementById("ofmCredits").appendChild(ofm.attributionControl.getContainer());
     FondBossy.brancher(ofm);
     Fond250.brancher(ofm);
     let fond = "ofm";
@@ -1501,7 +1504,8 @@
       setTimeout(() => { window.scrollTo(0, scrollAvantPlein); if (window.scrollY < 0) window.scrollTo(0, 0); }, 30);
     }
     majBoutons();
-    setTimeout(() => ofm.invalidateSize(), 60);
+    dessinerProfil(); ajusterCarte();
+    setTimeout(() => { dessinerProfil(); ajusterCarte(); }, 60);
   }
 
   /* ---------- Route ---------- */
@@ -2013,7 +2017,9 @@
     });
     const altVol = typeof dernierTri !== "undefined" && dernierTri && dernierTri.alt ? dernierTri.alt : (+(document.getElementById("tAlt") || {}).value || 4500);
     const yMax = Math.max(4000, Math.ceil((altVol * 1.45) / 1000) * 1000);
-    const W = 360, H = 170, g = 30, d = 6, hh = 16, bas = 22;
+    // 4.9.71 — dessinée à la taille réelle de l'écran, assez basse pour rester visible sous la carte
+    boite.hidden = false;
+    const W = Math.max(280, (boite.clientWidth || 380) - 20), H = window.innerHeight < 500 ? 100 : window.innerHeight < 700 ? 124 : 146, g = 30, d = 6, hh = 14, bas = 18;
     const X = (nm) => g + ((W - g - d) * nm) / Math.max(total, 0.1);
     const Y = (ft) => hh + (H - hh - bas) * (1 - Math.min(ft, yMax) / yMax);
     let svg = `<svg viewBox="0 0 ${W} ${H}" class="profil-svg" role="img" aria-label="Coupe verticale de la route">`;
@@ -2051,7 +2057,7 @@
     pts.forEach((p, k) => {
       if (k) cum += distCap(pts[k - 1], p).nm;
       const x = X(cum);
-      svg += `<line x1="${x}" x2="${x}" y1="${hh}" y2="${Y(0)}" class="pf-pt"/><text x="${Math.min(Math.max(x, g + 12), W - d - 12)}" y="${H - 6}" class="pf-ptn" text-anchor="middle">${esc(p.nom || routeJetons()[p.jeton] || "")}</text>`;
+      svg += `<line x1="${x}" x2="${x}" y1="${hh}" y2="${Y(0)}" class="pf-pt"/><text x="${Math.min(Math.max(x, g + 12), W - d - 12)}" y="${H - 4}" class="pf-ptn" text-anchor="middle">${esc(p.nom || routeJetons()[p.jeton] || "")}</text>`;
     });
     svg += `<text x="${W - d}" y="${hh - 4}" class="pf-ax" text-anchor="end">${Math.round(total)} NM</text></svg>`;
     const traverse = blocs.filter((bl) => bl.lim.b.v <= altVol && !(bl.lim.b.sol && bl.lim.b.v > 0 && bl.lim.b.v > altVol));
@@ -2075,7 +2081,30 @@
       barre.hidden = false;
       barre.innerHTML = `<span>Plusieurs ici :</span>` + ici.map(({ bl, k }) => `<button data-choix="${k}" style="border-color:${bl.c};color:${bl.c}">${esc(bl.nom)}</button>`).join("");
     };
-    boite.innerHTML = `<div class="profil-titre">Coupe verticale${blocs.length ? ` · <b>${traverse.length}</b> sous votre plafond` : " · rien sur la route"}</div>${svg}<div class="profil-choix" hidden></div><div class="profil-note">Touchez un bloc pour le détail · hauteurs « sol » en pointillé, relief non représenté.</div>`;
+    boite.classList.toggle("replie", coupeRepliee);
+    boite.innerHTML = `<button class="profil-titre" aria-expanded="${!coupeRepliee}"><span>Coupe verticale${blocs.length ? ` · <b>${traverse.length}</b> sous plafond` : " · rien sur la route"}</span><small>sans relief</small><i>${coupeRepliee ? "▴" : "▾"}</i></button><div class="profil-choix" hidden></div>${svg}`;
+    boite.querySelector(".profil-titre").addEventListener("click", (e) => {
+      e.stopPropagation();
+      coupeRepliee = !coupeRepliee;
+      try { localStorage.setItem("cCoupeRepliee", coupeRepliee ? "1" : "0"); } catch (x) {}
+      dessinerProfil(); ajusterCarte();
+    });
+  }
+  let coupeRepliee = false;
+  try { coupeRepliee = localStorage.getItem("cCoupeRepliee") === "1"; } catch (e) {}
+  /* 4.9.71 — la carte prend la place laissée libre par la coupe et les crédits : tout tient sans faire défiler.
+     En plein écran, c'est la mise en page (styles.css) qui s'en charge. */
+  function ajusterCarte() {
+    const c = document.getElementById("ofmMap"), b = document.getElementById("profilVol"), k = document.getElementById("ofmCredits");
+    if (!c || !c.offsetParent && !$("#ofmBloc").classList.contains("plein")) return;
+    if ($("#ofmBloc").classList.contains("plein")) c.style.height = "";
+    else {
+      const haut = c.getBoundingClientRect().top + window.scrollY;
+      const h = window.innerHeight - haut - (b && !b.hidden ? b.offsetHeight + 8 : 0) - (k ? k.offsetHeight : 0) - 4;
+      c.style.height = Math.max(240, Math.round(h)) + "px";
+    }
+    c.classList.toggle("basse", c.clientHeight < 280);   // carte basse : boutons sur deux colonnes
+    if (ofm) ofm.invalidateSize({ animate: false });
   }
   const total0 = (pts) => pts.slice(1).reduce((s0, p, k) => s0 + distCap(pts[k], p).nm, 0);
   function dessinerOFM() {
@@ -2130,9 +2159,9 @@
         marqueursOFM[it.num] = m;
       });
     });
+    dessinerProfil(); ajusterCarte();
     if (!dejaCadre && bornes.length && !editionRoute) { ofm.fitBounds(bornes, { padding: [30, 30], maxZoom: 10 }); dejaCadre = true; }
     setTimeout(() => ofm.invalidateSize(), 50);
-    dessinerProfil();
   }
 
   function infoOFM() {
@@ -2433,7 +2462,10 @@
   $("#ofmQuitter").addEventListener("click", () => { if ($("#ofmBloc").classList.contains("plein")) basculerPlein(); });
   $("#modeOfm").addEventListener("click", () => choisirMode("ofm"));
   $("#modeCapture").addEventListener("click", () => choisirMode("capture"));
-  window.addEventListener("resize", () => { if (ofm) ofm.invalidateSize(); });
+  // ligne de saisie de la route affichée ou cachée : la carte se réajuste
+  const ligneRoute = document.querySelector("#ofmBloc .route-ligne");
+  if (ligneRoute && window.MutationObserver) new MutationObserver(() => ajusterCarte()).observe(ligneRoute, { attributes: true, attributeFilter: ["hidden", "style", "class"] });
+  window.addEventListener("resize", () => { if (ofm && document.getElementById("tab-carte").classList.contains("actif")) { dessinerProfil(); ajusterCarte(); } });
 
   majRouteUI();
   /* ---------- Au démarrage : capture mémorisée ---------- */

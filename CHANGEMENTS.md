@@ -1,3 +1,11 @@
+# Q-code — version 4.9.71 (30/12/2026)
+
+Onglet Carte, disposition :
+- La coupe verticale est toujours visible sous la carte, sans faire défiler, aussi en plein écran. ▾ la replie (choix mémorisé).
+- Crédits des cartes (OpenStreetMap, open flightmaps) sortis de l'image et placés tout en bas.
+- Créneau du vol remonté, message raccourci quand aucun vol n'est réglé.
+- Plein écran : la carte va jusqu'en bas ; on sort avec ✕ dans les boutons (le bouton rose « Quitter » masquait la carte).
+
 # Q-code — version 4.9.70 (28/12/2026)
 
 - Liste des SUP : la page réelle du SIA ne transmet pas le tiret après le numéro ; il est maintenant facultatif

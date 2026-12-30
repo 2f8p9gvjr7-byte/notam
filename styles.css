@@ -791,3 +791,28 @@ h1 { color: #b86200; }
 .sup-notif summary::before { content: "▸"; margin-right: 8px; } .sup-notif[open] summary::before { content: "▾"; }
 .sup-notif a { color: var(--bleu); }
 .sup-panne { margin: 0 0 10px; padding: 10px 14px; border-radius: 12px; background: #fff4e0; color: #7a4200; font-size: 14px; }
+
+/* 4.9.71 — carte + coupe verticale visibles ensemble, crédits tout en bas */
+.ofm-map { min-height: 240px; }
+.profil { position: relative; padding: 0 10px 4px; }
+.profil-titre { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; margin: 0; padding: 0 2px; border: 0; background: none; color: var(--texte); font: 600 14px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; text-align: left; cursor: pointer; }
+.profil-titre span { flex: 1; min-width: 0; }
+.profil-titre small { font-weight: 400; font-size: 11.5px; color: var(--doux); white-space: nowrap; }
+.profil-titre i { font-style: normal; font-size: 16px; color: var(--bleu); padding: 0 4px; }
+.profil.replie { padding-bottom: 0; } .profil.replie .profil-svg, .profil.replie .profil-choix { display: none; } .profil.replie .profil-titre { min-height: 44px; }
+.profil-choix { position: absolute; z-index: 5; left: 8px; right: 8px; bottom: calc(100% + 6px); margin: 0; padding: 8px 10px; background: #fff; border-radius: 14px; box-shadow: 0 2px 10px rgba(20,30,60,.3); max-height: 30vh; overflow-y: auto; }
+.profil-choix button { min-height: 44px; min-width: 44px; }
+.ofm-credits { text-align: center; font-size: 10.5px; line-height: 1.3; color: var(--doux); padding: 4px 0 max(4px, calc(env(safe-area-inset-bottom) * .5)); }
+.ofm-credits .leaflet-control-attribution { background: none; padding: 0; margin: 0; font: inherit; color: inherit; box-shadow: none; float: none; }
+.ofm-credits a { color: var(--doux); }
+.carte-creneau { top: 6px; padding: 4px 12px; }
+#ofmBloc.plein { display: flex; flex-direction: column; background: #fff; }
+#ofmBloc.plein .ofm-map { flex: 1 1 auto; height: auto; min-height: 0; }
+#ofmBloc.plein .profil { flex: none; margin: 0; border-radius: 0; border-top: 1px solid var(--bord); padding-left: calc(10px + env(safe-area-inset-left)); padding-right: calc(10px + env(safe-area-inset-right)); }
+#ofmBloc.plein .ofm-credits { flex: none; }
+#ofmBloc.plein .leaflet-bottom { bottom: 0; }
+#ofmBloc.plein .ofm-quitter { display: none; }
+#ofmBloc.plein .carte-creneau { top: calc(env(safe-area-inset-top) * .88 + 4px); }
+/* carte peu haute (petit téléphone, téléphone couché) : boutons sur deux colonnes */
+.ofm-map.basse .leaflet-bar.ofm-boutons { flex-flow: row wrap; justify-content: flex-end; width: 96px; }
+.ofm-map.basse .carte-creneau { left: 62px; transform: none; max-width: calc(100% - 180px); }
