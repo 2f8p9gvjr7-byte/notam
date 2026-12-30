@@ -1,3 +1,11 @@
+# Q-code — version 4.9.73 (30/12/2026)
+
+Exactitude du tri par altitude :
+- Un NOTAM dont le plancher est en niveau de vol n'est plus écarté s'il est à moins de 1 000 ft au-dessus du plafond : par basse pression, FL070 peut se trouver sous 6 500 ft. Il reste « à lire », avec un avertissement.
+- Le plancher réel (ligne F) est pris en compte, pas seulement celui de la ligne Q. S'il est plus bas que le plafond, le NOTAM reste à lire.
+- Coupe verticale : limites en mètres converties en pieds (« 300M » était lu 300 ft).
+- Banc de tests : 155 cas.
+
 # Q-code — version 4.9.72 (30/12/2026)
 
 - Plein écran : créneau du vol à la hauteur des boutons (l'iPhone le rendait flou sous l'heure).

@@ -1943,15 +1943,7 @@
      Sous la carte : la route vue de côté (distance en NM, altitude en ft), avec les NOTAM cochés,
      Mes zones et les branches RTBA actives traversés, leur plancher et leur plafond, et le plafond
      du vol. Les hauteurs « sol » (ASFC/AGL) sont tracées au-dessus d'un sol à 0 ft : relief non représenté. */
-  function altPied(t) {
-    const s = String(t || "").toUpperCase().replace(/\s+/g, " ").trim();
-    if (!s) return null;
-    if (/^(SFC|GND|SOL)\b/.test(s)) return { v: 0, sol: true };
-    if (/UNL/.test(s)) return { v: 99999 };
-    let m = s.match(/FL\s*(\d{2,3})/); if (m) return { v: +m[1] * 100 };
-    m = s.match(/(\d{3,5})\s*(?:FT|')?\s*(ASFC|AGL|SOL)?/); if (m) return { v: +m[1], sol: !!m[2] };
-    return null;
-  }
+  const altPied = (t) => limitePied(t);   // codes.js : pieds, mètres, FL
   function limitesNotam(n) {
     const c = n.champs || {};
     let b = altPied(c.F), h = altPied(c.G);

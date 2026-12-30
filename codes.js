@@ -994,6 +994,18 @@ const IFR_SEUL_SUJETS = new Set(["PA", "PD", "PI", "PU", "PH", "PO", "PX", "PM",
 // R restrictions · W avertissements · G GNSS · O obstacles · A espaces aériens · M/F aérodrome · puis le reste
 const ORDRE_FAMILLE = "RWGOAMFLNCSPIX";
 
+/* Limite d'un NOTAM ou d'une zone → { v: pieds, sol: hauteur au-dessus du sol, fl: niveau de vol }, ou null si illisible */
+function limitePied(t) {
+  const s = String(t || "").toUpperCase().replace(/\s+/g, " ").trim();
+  if (!s) return null;
+  if (/^(SFC|GND|SOL)\b/.test(s)) return { v: 0, sol: true };
+  if (/UNL/.test(s)) return { v: 99999 };
+  let m = s.match(/FL\s*(\d{2,3})/); if (m) return { v: +m[1] * 100, fl: true };
+  m = s.match(/^(\d{2,5})\s*M\b\s*(ASFC|AGL|SOL)?/); if (m) return { v: Math.round(+m[1] * 3.2808), sol: !!m[2] };
+  m = s.match(/(\d{3,5})\s*(?:FT|')?\s*(ASFC|AGL|SOL)?/); if (m) return { v: +m[1], sol: !!m[2] };
+  return null;
+}
+
 /* Classe chaque NOTAM : à lire, ou écarté avec une raison. */
 function trierBriefing(texte, depart, dureeMin, altMax) {
   const t1 = depart, t2 = depart + dureeMin * 60000;
@@ -1022,7 +1034,14 @@ function trierBriefing(texte, depart, dureeMin, altMax) {
     if (q && (traficBrut === "I" || IFR_SEUL_SUJETS.has(q.sujet))) { res.ecarter.ifr.push(n); continue; }
 
     const bas = parseInt(((n.champs.Q || "").split("/")[5] || "").trim(), 10);
-    if (!isNaN(bas) && bas * 100 > altMax) { n.basFt = bas * 100; res.ecarter.altitude.push(n); continue; }
+    if (!isNaN(bas) && bas * 100 > altMax) {
+      // 4.9.73 — un niveau de vol n'est pas une altitude : par basse pression, FL070 peut être sous 6 500 ft.
+      // On écarte si le plancher réel F) est au-dessus du plafond (avec 1 000 ft de marge s'il est en FL ou absent).
+      const F = limitePied(n.champs.F), plancher = F ? F.v : bas * 100, enFL = !F || F.fl;
+      if (plancher > altMax + (enFL ? 1000 : 0)) { n.basFt = plancher; res.ecarter.altitude.push(n); continue; }
+      n.avisAlt = enFL && plancher > altMax ? `⚠ Commence au FL${String(Math.round(plancher / 100)).padStart(3, "0")} : par basse pression, il peut être sous votre plafond`
+        : "⚠ Plancher différent entre la ligne Q et la ligne F : à vérifier";
+    }
 
     // 4.9.36 : « TEL » en mot entier seulement (pas TELEPILOTE, HOTEL, MONTELIMAR) ; PPR / préavis jamais écartés
     if (/\bTEL\b|\bTELEPHONE\b/.test(E) && !/ACTIV|FERM|CLSD|INTERDIT|HORAIRE|ACTIVE|U\/S|HORS SERVICE|\bPPR\b|\bPN\b|PREAVIS|PRIOR PERMISSION|AVBL|RESTRI|OBST|GRUE|DRONE|UAS|PJE|PARACHUT|ZONE/.test(E)) { res.ecarter.admin.push(n); continue; }
@@ -1360,4 +1379,4 @@ function nouveautesSup(liste, zones, types, lieux, vus, aujourdhui) {
   return r.filter((x) => !vu.has(x.cle));
 }
 
-if (typeof module !== "undefined") module.exports = { rtbaPublie, alerteSupAuto, nouveautesSup, lireListeSUP, numeroSup, typesSup, lieuxCites, lireLieux, etatSupZone, supHorsZones, cleSup, lireSauvegardeZones, comparerZones, appliquerCouloir, distancePointRoute, lireRTBA, lireRTBATexte, separerRTBA, rtbaDuBriefing, estRTBA, decoder, rechercher, chercherLexique, estNotamComplet, lireChamps, evaluerNotam, lireLimite, soleil, trierBriefing, decouperBriefing, plagesEntre, lireEntetePIB, SUJETS, ETATS, FAMILLES, LEXIQUE };
+if (typeof module !== "undefined") module.exports = { limitePied, rtbaPublie, alerteSupAuto, nouveautesSup, lireListeSUP, numeroSup, typesSup, lieuxCites, lireLieux, etatSupZone, supHorsZones, cleSup, lireSauvegardeZones, comparerZones, appliquerCouloir, distancePointRoute, lireRTBA, lireRTBATexte, separerRTBA, rtbaDuBriefing, estRTBA, decoder, rechercher, chercherLexique, estNotamComplet, lireChamps, evaluerNotam, lireLimite, soleil, trierBriefing, decouperBriefing, plagesEntre, lireEntetePIB, SUJETS, ETATS, FAMILLES, LEXIQUE };

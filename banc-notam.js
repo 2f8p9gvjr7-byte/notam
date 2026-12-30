@@ -1,5 +1,5 @@
 // Banc de tests du tri des NOTAM (codes.js). Usage : node banc.js [chemin/codes.js]
-// Lancer avec : node banc-notam.js  (doit afficher « 146/146 cas corrects » avant chaque nouvelle version)
+// Lancer avec : node banc-notam.js  (doit afficher « 155/155 cas corrects » avant chaque nouvelle version)
 const C = require(process.argv[2] || require("path").join(__dirname, "codes.js"));
 const U = (s) => { const [d, h] = s.split(" "); const [y, mo, j] = d.split("-").map(Number); const [hh, mm] = h.split(":").map(Number); return Date.UTC(y, mo - 1, j, hh, mm); };
 // Vol de référence : lun. 30/11/2026, départ 09:00 UTC, 2 h, plafond 6500 ft
@@ -35,7 +35,7 @@ const CAS = [
   ["Horaire « SR MINUS30-SS PLUS30 »", N({ d: "SR MINUS30-SS PLUS30" }), "lire"],
   ["Dates « DEC 01 0800-1200 » (pas aujourd'hui)", N({ d: "DEC 01 0800-1200" }), "ecarte"],
   ["Dates « NOV 30 0800-1200 » (aujourd'hui)", N({ d: "NOV 30 0800-1200" }), "lire"],
-  ["Plancher FL070, plafond vol 6500 ft", N({ q: "LFEE/QRTCA/IV/BO/W/070/115/4830N00630E005", f: "FL070", g: "FL115" }), "ecarte"],
+  ["Plancher FL070, plafond vol 6500 ft (basse pression, 4.9.73)", N({ q: "LFEE/QRTCA/IV/BO/W/070/115/4830N00630E005", f: "FL070", g: "FL115" }), "lire"],
   ["Plancher FL065 = plafond vol", N({ q: "LFEE/QRTCA/IV/BO/W/065/115/4830N00630E005", f: "FL065", g: "FL115" }), "lire"],
   ["Plancher 3000 ft AMSL (Q=030)", N({ q: "LFEE/QRTCA/IV/BO/W/030/115/4830N00630E005", f: "3000FT AMSL", g: "FL115" }), "lire"],
   ["IFR pur (trafic I) : approche", N({ q: "LFEE/QPICH/I/NBO/A/000/999/4840N00613E005", e: "RNP RWY 21 PROC NOT AVBL" }), "ecarte"],
@@ -58,7 +58,7 @@ const CAS = [
   ["Horaires ATS dans E, NOTAM permanent (piste fermée)", N({ q: "LFEE/QMRLC/IV/NBO/A/000/999/4840N00613E005", e: "RWY 03/21 CLSD. RAPPEL HORAIRES ATS LUN-VEN : 1300-1700" }), "lire"],
 ];
 // Cas « collage » : deux NOTAM sur la même ligne (copie SOFIA mal découpée)
-const coll = "LFFA-W8001/26 Q) LFEE/QRTCA/IV/BO/W/070/115/4830N00630E005 A) LFEE B) 2611290000 C) 2612012359 E) ZONE HAUTE F) FL070 G) FL115 W8002/26 Q) LFEE/QWPLW/IV/M/W/000/065/4830N00630E005 A) LFEE B) 2611290000 C) 2612012359 E) PJE F) SFC G) FL065";
+const coll = "LFFA-W8001/26 Q) LFEE/QRTCA/IV/BO/W/080/115/4830N00630E005 A) LFEE B) 2611290000 C) 2612012359 E) ZONE HAUTE F) FL080 G) FL115 W8002/26 Q) LFEE/QWPLW/IV/M/W/000/065/4830N00630E005 A) LFEE B) 2611290000 C) 2612012359 E) PJE F) SFC G) FL065";
 
 let ok = 0, ko = [];
 // L'avertissement doit accompagner les NOTAM gardés par prudence
@@ -295,6 +295,20 @@ if (require.main !== module) { module.exports = { pageSUP }; return; }
   const abime = C.lireListeSUP(nu().replace("Valide du 2025-09-29 au 2026-12-31", ""), null, J, true);
   rtCas("SUP 4.9.70 : ligne sans dates, pas de dates empruntées à la suivante", !abime.sups.some((x) => x.num === 167 && x.an === 2025) && abime.illisibles.includes(2025167));
   rtCas("SUP 4.9.70 : collage à la main, avec retours à la ligne et sans tiret", C.lireListeSUP(pageSUP({ ligne: (x) => x.txt.replace(/(\d{3}\/20\d\d) - /, "$1 ") }), null, J).complet);
+}
+// ---- 4.9.73 : plancher en niveau de vol, en pieds, en mètres ----
+{
+  const t = (qb, f) => { const r = C.trierBriefing(N({ q: `LFEE/QRTCA/IV/BO/W/${qb}/115/4830N00630E005`, f, g: "FL115" }), DEP, DUR, ALT); return r.garder.length ? "lire" + (r.garder[0].avisAlt ? "!" : "") : r.ecarter.altitude.length ? "haut" : "?"; };
+  rtCas("Altitude : FL070, plafond 6500 → à lire avec avertissement", t("070", "FL070") === "lire!");
+  rtCas("Altitude : FL075 → à lire, FL080 → écarté", t("075", "FL075") === "lire!" && t("080", "FL080") === "haut");
+  rtCas("Altitude : 7000 ft AMSL → écarté, sans marge", t("070", "7000FT AMSL") === "haut");
+  rtCas("Altitude : 7000 ft au-dessus du sol → écarté", t("070", "7000FT AGL") === "haut");
+  rtCas("Altitude : ligne Q haute mais F) au sol → à lire", t("080", "SFC") === "lire!");
+  rtCas("Altitude : F) absent ou illisible → marge", t("070", "VOIR TEXTE") === "lire!" && t("080", "VOIR TEXTE") === "haut");
+  rtCas("Altitude : FL065 → à lire sans avertissement", t("065", "FL065") === "lire");
+  const L = C.limitePied;
+  rtCas("Limite en mètres", L("300M AGL").v === 984 && L("300M AGL").sol && L("150 M ASFC").v === 492);
+  rtCas("Limite en pieds, FL, sol, illimité", L("3500 ft AMSL").v === 3500 && !L("3500 ft AMSL").sol && L("FL065").fl && L("800FT AGL").sol && L("SFC").v === 0 && L("UNL").v === 99999 && L("") === null);
 }
 console.log(`${ok}/${CAS.length + 3 + nbRt} cas corrects`);
 ko.forEach((k) => console.log("  ✗ " + k));
