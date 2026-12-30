@@ -812,7 +812,8 @@ h1 { color: #b86200; }
 #ofmBloc.plein .ofm-credits { flex: none; }
 #ofmBloc.plein .leaflet-bottom { bottom: 0; }
 #ofmBloc.plein .ofm-quitter { display: none; }
-#ofmBloc.plein .carte-creneau { top: calc(env(safe-area-inset-top) * .88 + 4px); }
+/* 4.9.72 : à la hauteur des boutons, sous la zone que l'iPhone rend floue */
+#ofmBloc.plein .carte-creneau, #ofmBloc.plein .gps-bandeau { top: calc(env(safe-area-inset-top) + 22px); }
 /* carte peu haute (petit téléphone, téléphone couché) : boutons sur deux colonnes */
 .ofm-map.basse .leaflet-bar.ofm-boutons { flex-flow: row wrap; justify-content: flex-end; width: 96px; }
 .ofm-map.basse .carte-creneau { left: 62px; transform: none; max-width: calc(100% - 180px); }

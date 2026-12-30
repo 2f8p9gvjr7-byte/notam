@@ -1,3 +1,9 @@
+# Q-code — version 4.9.72 (30/12/2026)
+
+- Plein écran : créneau du vol à la hauteur des boutons (l'iPhone le rendait flou sous l'heure).
+- Coupe verticale : numéros qui se suivent abrégés (« 25–30 »), étiquettes qui ne se recouvrent plus.
+- Titre de la coupe : « 8 à votre altitude ou dessous » au lieu de « 8 sous plafond ». Un NOTAM traversé deux fois ne compte qu'une fois.
+
 # Q-code — version 4.9.71 (30/12/2026)
 
 Onglet Carte, disposition :
