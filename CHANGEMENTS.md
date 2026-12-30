@@ -1,3 +1,9 @@
+# Q-code — version 4.9.75 (30/12/2026)
+
+- QNH : ligne toujours visible sous les compteurs ; s'il ne change rien au tri, l'appli le dit.
+- QNH relu quand on revient dans l'appli restée ouverte (prévision de plus de 3 h) et au retour du réseau.
+- Un QNH saisi à la main ne vaut plus que 12 h ; ensuite l'appli revient à la prévision.
+
 # Q-code — version 4.9.74 (30/12/2026)
 
 **Planchers en niveau de vol : le QNH est récupéré tout seul.**

@@ -3,7 +3,7 @@ var toastTimer = null; // déclaré en tête : toast() peut servir dès le déma
    IMPORTANT : à chaque modification de l'appli, augmenter APP_VERSION ici
    ET VERSION dans sw.js (mêmes valeurs). C'est ce changement qui déclenche
    la mise à jour automatique sur les téléphones. */
-const APP_VERSION = "4.9.74";
+const APP_VERSION = "4.9.75";
 
 const $ = (s) => document.querySelector(s);
 document.getElementById("version").textContent = "Version " + APP_VERSION;
@@ -551,7 +551,7 @@ const Qnh = {
     if (!this.mem) { try { this.mem = JSON.parse(localStorage.getItem("qnhVol") || "null"); } catch (e) {} }
     const m = this.mem;
     if (!m || m.cle !== this.cle(t1, t2) || !(m.hpa > 930 && m.hpa < 1060)) return null;
-    if (!m.saisi && Date.now() - m.quand > 12 * 3600000) return null;   // prévision trop vieille
+    if (Date.now() - m.quand > 12 * 3600000) return null;   // trop vieux, prévu ou saisi (4.9.75)
     return m;
   },
   garder(m) { this.mem = m; try { localStorage.setItem("qnhVol", JSON.stringify(m)); } catch (e) {} },
@@ -579,8 +579,16 @@ const Qnh = {
     this.refaire();
   },
   refaire() { trier(); if (typeof window.rafraichirCarte === "function") window.rafraichirCarte(); },
-  html(t1, t2, nb) {
-    if (!nb) return "";
+  /* 4.9.75 — l'iPhone garde l'appli ouverte d'un jour à l'autre : au retour, le QNH est relu et le tri refait */
+  auRetour() {
+    if (document.hidden || !dernierTri || !tTexte.value.trim()) return;
+    if (document.activeElement && document.activeElement.id === "qnhVal") return;
+    const { t1, t2, r } = dernierTri, m = this.lire(t1, t2);
+    if (!r.besoinQNH) { if (typeof window.rafraichirCarte === "function" && this.mem && !m) window.rafraichirCarte(); return; }
+    if (!m) { this.essai = null; this.refaire(); } else this.demander(t1, t2);
+  },
+  html(t1, t2, nb, alt) {
+    if (!nb) return alt < 90000 ? `<div class="creneau" id="qnhLigne">${IC("avion")}<span>QNH : sans effet sur ce tri. Aucun NOTAM ne commence en FL entre ${alt.toLocaleString("fr-FR")} et ${(alt + 2000).toLocaleString("fr-FR")} ft.</span></div>` : "";
     const m = this.lire(t1, t2), qui = nb > 1 ? `${nb} NOTAM commencent` : "1 NOTAM commence";
     const saisie = `<span class="qnh-saisie"><input id="qnhVal" type="number" inputmode="numeric" min="940" max="1055" placeholder="QNH" aria-label="QNH en hPa"><button id="qnhOk">OK</button></span>`;
     if (m) return `<div class="creneau" id="qnhLigne">${IC("avion")}<span>QNH ${m.saisi ? "saisi" : "prévu pour votre vol"} : <b>${Math.round(m.hpa)} hPa</b>${m.saisi ? "" : ` (<a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, le plus bas sur la route)`}. Appliqué aux planchers en FL. <a href="#" id="qnhChanger">${m.saisi ? "Revenir à la prévision" : "Corriger"}</a>${m.saisi ? "" : `<span id="qnhZone" hidden>${saisie}</span>`}</span></div>`;
@@ -671,7 +679,7 @@ function trierInterne() {
     ${entete && entete.production && Date.now() - entete.production > 12 * 3600000 ? `<div class="creneau vieux">${IC("alerte")}Briefing produit il y a ${Math.round((Date.now() - entete.production) / 3600000) >= 48 ? Math.floor((Date.now() - entete.production) / 86400000) + " jours" : Math.round((Date.now() - entete.production) / 3600000) + " h"} : refaites-le sur SOFIA avant de voler.</div>` : ""}
     ${!cNm && r.garder.length > 20 ? `<button class="cn-astuce" id="cnAstuce">${IC("route")}<span><b>${r.garder.length} NOTAM à lire</b> : réduisez la liste avec le <b>Couloir NOTAM</b> (5 NM par exemple)</span></button>` : ""}
     ${etatCouloir}
-    ${Qnh.html(dep, dep + dur * 60000, r.besoinQNH)}
+    ${Qnh.html(dep, dep + dur * 60000, r.besoinQNH, alt)}
     <!--RTBA-->
     <details class="bilan-details"><summary>Détails</summary>
     ${entete && (entete.de || entete.vers) ? `<div class="creneau">${IC("route")}Briefing SOFIA ${esc(entete.de || "")} → ${esc(entete.vers || "")}${entete.production ? " · produit le " + fDate(entete.production) : ""}</div>` : ""}
@@ -1077,6 +1085,8 @@ function majStatut() {
   st.title = navigator.onLine ? "En ligne" : "Hors ligne";
 }
 window.addEventListener("online", majStatut);
+document.addEventListener("visibilitychange", () => Qnh.auRetour());
+window.addEventListener("online", () => { Qnh.essai = null; Qnh.auRetour(); });
 window.addEventListener("offline", majStatut);
 majStatut();
 
